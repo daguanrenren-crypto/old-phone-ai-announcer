@@ -613,13 +613,25 @@
       });
     }
 
+    var pollTimer = null;
+    var pollInFlight = false;
+
+    function scheduleNextPoll(delayMs) {
+      if (pollTimer) clearTimeout(pollTimer);
+      pollTimer = setTimeout(pollNow, delayMs || 1200);
+    }
+
     function pollNow() {
+      if (pollInFlight) return;
+      pollInFlight = true;
       var sinceParam = lastSeenId < 0 ? 0 : lastSeenId;
-      var url = "/api/poll?since=" + sinceParam + "&unlocked=" + (unlocked ? "1" : "0") + "&ui=v2.1&t=" + new Date().getTime();
+      var url = "/api/poll?since=" + sinceParam + "&unlocked=" + (unlocked ? "1" : "0") + "&ui=v2.2&t=" + new Date().getTime();
       xhrJson("GET", url, null, function (err, data) {
+        pollInFlight = false;
         if (err || !data) {
           connDot.className = "dot offline";
           topStatus.innerHTML = "连接断开，重连中...";
+          scheduleNextPoll(1500);
           return;
         }
         serverMuted = !!data.muted;
@@ -630,23 +642,27 @@
         btnQuiet.innerHTML = data.quiet_mode_enabled ? "夜间静音: 开" : "夜间静音: 关";
         btnQuiet.className = data.quiet_mode_enabled ? "ctrl-btn on" : "ctrl-btn";
 
+        var serverSeq = typeof data.latest_ready_seq === "number" ? data.latest_ready_seq : (data.latest_ready_id || 0);
         if (lastSeenId < 0) {
-          lastSeenId = data.latest_ready_id || 0;
+          lastSeenId = serverSeq;
           renderHistory(data.recent || []);
           if (data.recent && data.recent.length > 0) renderHero(data.recent[0], false);
           updateQueueStatus();
+          scheduleNextPoll(1200);
           return;
         }
-        if (typeof data.latest_id === "number" && data.latest_id < lastSeenId) {
+        if (serverSeq < lastSeenId) {
           lastSeenId = 0;
+          scheduleNextPoll(400);
           return;
         }
         var newMsgs = data.new_messages || [];
         if (newMsgs.length > 0) {
-          var i;
+          var i, seqVal;
           for (i = 0; i < newMsgs.length; i++) {
-            if (newMsgs[i].id > lastSeenId) {
-              lastSeenId = newMsgs[i].id;
+            seqVal = newMsgs[i].ready_seq || newMsgs[i].id;
+            if (seqVal > lastSeenId) {
+              lastSeenId = seqVal;
               playQueue.push(newMsgs[i]);
             }
           }
@@ -655,11 +671,11 @@
         } else {
           updateQueueStatus();
         }
+        scheduleNextPoll(1200);
       });
     }
 
     renderSeatBar();
-    setInterval(pollNow, 1200);
     pollNow();
   </script>
 </body>
