@@ -27,7 +27,9 @@ When you run multiple AI agents at once (Muse, Claude, local coding agents, Gemi
 
 ## Highlights
 
-- **Legacy Device Friendly (Strict ES5)**: The web UI is a single zero-dependency HTML file written in strict ES5 (no build step, no external CDNs, no modern CSS features). Battle-tested on **iPhone 5c (iOS 10.3.3 Safari)**, and works seamlessly on modern iPhones, iPads, Android devices, and desktop browsers.
+- **3D Flip Clock + Live Weather + 7 Themes**: Built-in retro 3D flip clock (`HH:MM:SS`) with 7 tap-to-switch themes (Midnight, Rainbow, Starlight, Purple, Cyber, Nixie, Matrix) and live Open-Meteo weather (zero API key, 20-min cache) — turning your spare device into a gorgeous desk clock even when idle.
+- **Dedicated Tablet Dashboard (`/ipad`)**: Open `http://<LAN_IP>:8788/ipad` on an old iPad / tablet for a dual-column landscape command center (giant flip clock on top, active broadcast + scrollable history below) with a **Local Audio / Subtitles-Only toggle** to prevent echo when running both a phone and an iPad side by side.
+- **Legacy Device Friendly (Strict ES5 + HTTP 206 Range)**: Zero-dependency strict ES5 HTML + full HTTP `206 Partial Content` streaming and atomic `playToken` queue locking. Battle-tested on **iPhone 5c & iPad 4 (iOS 10.3.3 Safari)**, plus modern phones, tablets, and desktop browsers.
 - **Distinct Voices & Fixed Intros per AI Seat**: Know which AI is talking without looking at the screen (fully customizable in `server.py`):
   - `Muse`: Xiaoxiao (`zh-CN-XiaoxiaoNeural`)
   - `Agent`: Yunxi (`zh-CN-YunxiNeural`)
@@ -111,6 +113,9 @@ Inspect the `clients` array to verify each connected device's `ip`, `online`, `a
 | `ANNOUNCE_TOKEN` | Auto-generated in `.token` | Bearer token for remote requests |
 | `QUIET_START_HOUR` | `2` | Quiet hours start (24h format) |
 | `QUIET_END_HOUR` | `6` | Quiet hours end (24h format) |
+| `WEATHER_CITY` | `Beijing` | Display city name for live weather pill |
+| `WEATHER_LAT` | `39.9042` | Latitude for Open-Meteo weather |
+| `WEATHER_LON` | `116.4074` | Longitude for Open-Meteo weather |
 
 ---
 
