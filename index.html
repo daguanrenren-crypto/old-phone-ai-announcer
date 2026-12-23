@@ -6,7 +6,8 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <meta name="apple-mobile-web-app-title" content="AI播报台">
-  <title>Multi-AI 语音播报台</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b101b'/%3E%3Ccircle cx='32' cy='32' r='16' fill='%2338bdf8'/%3E%3C/svg%3E">
+  <title>AI 播报台 · 翻页时钟</title>
   <style>
     * {
       box-sizing: border-box;
@@ -25,53 +26,238 @@
       overflow: hidden;
     }
 
+    /* Top Bar (compact) */
     .topbar {
       position: fixed;
       top: 0;
       left: 0;
       right: 0;
-      height: 42px;
+      height: 30px;
       padding: 0 10px;
-      background: #0b101b;
-      border-bottom: 1px solid #1e293b;
-      line-height: 42px;
+      background: #080c15;
+      border-bottom: 1px solid #162033;
+      line-height: 30px;
       z-index: 10;
     }
     .dot {
       display: inline-block;
-      width: 9px;
-      height: 9px;
+      width: 8px;
+      height: 8px;
       border-radius: 50%;
       background: #22c55e;
-      margin-right: 6px;
+      margin-right: 5px;
       vertical-align: middle;
     }
     .dot.offline { background: #ef4444; }
     .dot.speaking { background: #f59e0b; }
     .top-title {
-      font-size: 13px;
+      font-size: 12px;
       font-weight: 600;
-      color: #e2e8f0;
+      color: #cbd5e1;
       vertical-align: middle;
     }
     .top-right {
       float: right;
-      font-size: 15px;
+      font-size: 12px;
       font-weight: 500;
       color: #94a3b8;
-      letter-spacing: 1px;
+      letter-spacing: 0.5px;
     }
 
-    .seat-bar {
+    /* 3D Flip Clock Deck + Weather Pill (Upper Half, 320px perfect fit) */
+    .clock-deck {
       position: fixed;
-      top: 42px;
+      top: 30px;
       left: 0;
       right: 0;
-      height: 38px;
-      background: #080c15;
-      border-bottom: 1px solid #1a2438;
-      padding: 5px 6px;
+      height: 114px;
+      background: #060911;
+      border-bottom: 1px solid #162033;
       text-align: center;
+      padding-top: 10px;
+      z-index: 10;
+      font-size: 0;
+      white-space: nowrap;
+      -webkit-transition: background 0.35s ease;
+      transition: background 0.35s ease;
+    }
+    .flip-group {
+      display: inline-block;
+      vertical-align: middle;
+      font-size: 0;
+    }
+    .flip-card {
+      position: relative;
+      display: inline-block;
+      width: 42px;
+      height: 62px;
+      margin: 0 1.5px;
+      border-radius: 7px;
+      background: #111827;
+      border: 1px solid #24324a;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.55);
+      overflow: hidden;
+      vertical-align: middle;
+      -webkit-perspective: 240px;
+      perspective: 240px;
+    }
+    .flip-digit {
+      position: relative;
+      width: 100%;
+      height: 62px;
+      line-height: 62px;
+      font-size: 40px;
+      font-weight: 700;
+      color: #f1f5f9;
+      text-align: center;
+      letter-spacing: -1px;
+      text-shadow: 0 2px 6px rgba(0, 0, 0, 0.65);
+    }
+    .flip-card.flipping .flip-digit {
+      -webkit-animation: flipPop 0.34s ease-out;
+      animation: flipPop 0.34s ease-out;
+    }
+    @-webkit-keyframes flipPop {
+      0% { -webkit-transform: rotateX(-72deg); opacity: 0.45; }
+      60% { -webkit-transform: rotateX(10deg); opacity: 1; }
+      100% { -webkit-transform: rotateX(0deg); opacity: 1; }
+    }
+    @keyframes flipPop {
+      0% { transform: rotateX(-72deg); opacity: 0.45; }
+      60% { transform: rotateX(10deg); opacity: 1; }
+      100% { transform: rotateX(0deg); opacity: 1; }
+    }
+    .flip-seam {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 50%;
+      height: 2px;
+      margin-top: -1px;
+      background: rgba(2, 4, 10, 0.85);
+      box-shadow: 0 1px 0 rgba(255, 255, 255, 0.06);
+      z-index: 3;
+    }
+    .flip-gloss {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 0;
+      height: 50%;
+      background: rgba(255, 255, 255, 0.035);
+      z-index: 2;
+      pointer-events: none;
+    }
+    .flip-colon {
+      display: inline-block;
+      width: 12px;
+      height: 62px;
+      vertical-align: middle;
+      text-align: center;
+      padding-top: 18px;
+    }
+    .flip-dot {
+      display: block;
+      width: 6px;
+      height: 6px;
+      margin: 0 auto 12px;
+      border-radius: 50%;
+      background: #38bdf8;
+      box-shadow: 0 0 8px rgba(56, 189, 248, 0.85);
+    }
+    .flip-colon.dim .flip-dot {
+      opacity: 0.25;
+    }
+    .weather-row {
+      margin-top: 8px;
+      padding: 0 8px;
+      text-align: center;
+    }
+    .weather-pill {
+      display: inline-block;
+      padding: 3px 10px;
+      border-radius: 12px;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.3px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      color: #cbd5e1;
+      vertical-align: middle;
+      margin-right: 5px;
+    }
+    .theme-chip {
+      display: inline-block;
+      padding: 3px 8px;
+      border-radius: 12px;
+      font-size: 10px;
+      font-weight: 600;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      color: #94a3b8;
+      vertical-align: middle;
+    }
+
+    /* Full 7 Themes synced from iPad Flip Clock */
+    body.theme-rainbow, body.theme-rainbow .clock-deck { background: #07070c; }
+    body.theme-rainbow #fgH .flip-card { background: #261217; border-color: #7f1d1d; }
+    body.theme-rainbow #fgH .flip-digit { color: #ff6b6b; }
+    body.theme-rainbow #fgM .flip-card { background: #241c0d; border-color: #854d0e; }
+    body.theme-rainbow #fgM .flip-digit { color: #ffd166; }
+    body.theme-rainbow #fgS .flip-card { background: #0d2218; border-color: #166534; }
+    body.theme-rainbow #fgS .flip-digit { color: #4ade80; }
+    body.theme-rainbow #fcol1 .flip-dot { background: #ffcc00; box-shadow: 0 0 10px rgba(255, 204, 0, 0.85); }
+    body.theme-rainbow #fcol2 .flip-dot { background: #34c759; box-shadow: 0 0 10px rgba(52, 199, 89, 0.85); }
+    body.theme-rainbow .weather-pill { color: #ffffff; border-color: rgba(255, 255, 255, 0.24); background: rgba(28, 28, 38, 0.72); }
+
+    body.theme-midnight, body.theme-midnight .clock-deck { background: #070b14; }
+    body.theme-midnight .flip-card { background: #101b33; border-color: #1e3a6d; }
+    body.theme-midnight .flip-digit { color: #dce8ff; }
+    body.theme-midnight .flip-dot { background: #5e9cff; box-shadow: 0 0 10px rgba(94, 156, 255, 0.85); }
+    body.theme-midnight .weather-pill { color: #dce8ff; border-color: rgba(140, 180, 255, 0.28); background: rgba(20, 35, 68, 0.5); }
+
+    body.theme-starlight, body.theme-starlight .clock-deck { background: #0c0b09; }
+    body.theme-starlight .flip-card { background: #1e1a13; border-color: #574832; }
+    body.theme-starlight .flip-digit { color: #f5e6cc; }
+    body.theme-starlight .flip-dot { background: #e8cfa0; box-shadow: 0 0 10px rgba(232, 207, 160, 0.8); }
+    body.theme-starlight .weather-pill { color: #f5e6cc; border-color: rgba(235, 205, 155, 0.3); background: rgba(55, 45, 30, 0.5); }
+
+    body.theme-purple, body.theme-purple .clock-deck { background: #0d0816; }
+    body.theme-purple .flip-card { background: #1c1130; border-color: #5b21b6; }
+    body.theme-purple .flip-digit { color: #e6d4ff; }
+    body.theme-purple .flip-dot { background: #bf7aff; box-shadow: 0 0 10px rgba(191, 122, 255, 0.85); }
+    body.theme-purple .weather-pill { color: #e6d4ff; border-color: rgba(185, 130, 255, 0.32); background: rgba(55, 28, 95, 0.5); }
+
+    body.theme-cyber, body.theme-cyber .clock-deck { background: #050814; }
+    body.theme-cyber .flip-card { background: #091322; border-color: #164e63; }
+    body.theme-cyber .flip-digit { color: #7df6ff; text-shadow: 0 0 10px rgba(0, 240, 255, 0.4); }
+    body.theme-cyber .flip-dot { background: #00f0ff; box-shadow: 0 0 10px rgba(0, 240, 255, 0.9); }
+    body.theme-cyber .weather-pill { color: #7df6ff; border-color: rgba(0, 240, 255, 0.32); background: rgba(0, 200, 255, 0.12); }
+
+    body.theme-nixie, body.theme-nixie .clock-deck { background: #0d0704; }
+    body.theme-nixie .flip-card { background: #190e08; border-color: #7c2d12; }
+    body.theme-nixie .flip-digit { color: #ffb86c; text-shadow: 0 0 10px rgba(255, 140, 36, 0.45); }
+    body.theme-nixie .flip-dot { background: #ff8c24; box-shadow: 0 0 10px rgba(255, 140, 36, 0.9); }
+    body.theme-nixie .weather-pill { color: #ffb86c; border-color: rgba(255, 120, 30, 0.32); background: rgba(255, 90, 0, 0.14); }
+
+    body.theme-matrix, body.theme-matrix .clock-deck { background: #020a04; }
+    body.theme-matrix .flip-card { background: #06180a; border-color: #166534; }
+    body.theme-matrix .flip-digit { color: #5eff8f; text-shadow: 0 0 10px rgba(57, 255, 115, 0.45); }
+    body.theme-matrix .flip-dot { background: #39ff73; box-shadow: 0 0 10px rgba(57, 255, 115, 0.85); }
+    body.theme-matrix .weather-pill { color: #5eff8f; border-color: rgba(57, 255, 115, 0.32); background: rgba(0, 255, 80, 0.12); }
+
+    /* Per-seat independent mute strip (font-size:0 eliminates 4px inline-block gaps -> zero overflow on 320px) */
+    .seat-bar {
+      position: fixed;
+      top: 144px;
+      left: 0;
+      right: 0;
+      height: 36px;
+      background: rgba(8, 12, 21, 0.92);
+      border-bottom: 1px solid #1a2438;
+      padding: 4px 4px;
+      text-align: center;
+      font-size: 0;
       z-index: 10;
       white-space: nowrap;
     }
@@ -101,17 +287,19 @@
       text-decoration: line-through;
     }
 
+    /* Main Scrollable Area */
     .main {
       position: fixed;
-      top: 80px;
+      top: 180px;
       bottom: 52px;
       left: 0;
       right: 0;
       overflow-y: auto;
       -webkit-overflow-scrolling: touch;
-      padding: 10px 10px 12px;
+      padding: 9px 10px 12px;
     }
 
+    /* Active Announcement Hero Card */
     .hero-card {
       background: #0f172a;
       border: 1px solid #24324a;
@@ -200,6 +388,7 @@
       font-size: 12px;
     }
 
+    /* History Section */
     .sec-title {
       font-size: 11px;
       color: #64748b;
@@ -213,15 +402,23 @@
       padding: 9px 11px;
       margin-bottom: 7px;
     }
-    .hist-item:active { background: #162038; }
+    .hist-item:active {
+      background: #162038;
+    }
     .hist-head {
       font-size: 12px;
       color: #94a3b8;
       margin-bottom: 3px;
       overflow: hidden;
     }
-    .hist-src { font-weight: 600; color: #cbd5e1; }
-    .hist-time { float: right; color: #64748b; }
+    .hist-src {
+      font-weight: 600;
+      color: #cbd5e1;
+    }
+    .hist-time {
+      float: right;
+      color: #64748b;
+    }
     .hist-body {
       font-size: 13px;
       line-height: 1.42;
@@ -229,6 +426,7 @@
       word-wrap: break-word;
     }
 
+    /* Bottom Control Bar */
     .bottombar {
       position: fixed;
       bottom: 0;
@@ -257,9 +455,18 @@
       text-align: center;
       vertical-align: middle;
     }
-    .ctrl-btn.on { border-color: #38bdf8; background: #0c4a6e; color: #e0f2fe; }
-    .ctrl-btn.warn { border-color: #ef4444; background: #450a0a; color: #fecaca; }
+    .ctrl-btn.on {
+      border-color: #38bdf8;
+      background: #0c4a6e;
+      color: #e0f2fe;
+    }
+    .ctrl-btn.warn {
+      border-color: #ef4444;
+      background: #450a0a;
+      color: #fecaca;
+    }
 
+    /* First-tap iOS 10 Audio Unlock Overlay */
     .overlay {
       position: fixed;
       top: 0;
@@ -300,9 +507,32 @@
   <div class="topbar">
     <span class="dot" id="connDot"></span>
     <span class="top-title" id="topStatus">待命监听中</span>
-    <span class="top-right" id="clockText">--:--</span>
+    <span class="top-right" id="clockText">--月--日</span>
   </div>
 
+  <!-- Upper Flip Clock Deck + Weather + 7-Theme Switcher -->
+  <div class="clock-deck" id="clockDeck" onclick="cycleClockTheme()">
+    <div class="flip-group" id="fgH">
+      <div class="flip-card" id="fc_h1"><div class="flip-gloss"></div><div class="flip-seam"></div><div class="flip-digit" id="fd_h1">0</div></div>
+      <div class="flip-card" id="fc_h2"><div class="flip-gloss"></div><div class="flip-seam"></div><div class="flip-digit" id="fd_h2">0</div></div>
+    </div>
+    <div class="flip-colon" id="fcol1"><span class="flip-dot"></span><span class="flip-dot"></span></div>
+    <div class="flip-group" id="fgM">
+      <div class="flip-card" id="fc_m1"><div class="flip-gloss"></div><div class="flip-seam"></div><div class="flip-digit" id="fd_m1">0</div></div>
+      <div class="flip-card" id="fc_m2"><div class="flip-gloss"></div><div class="flip-seam"></div><div class="flip-digit" id="fd_m2">0</div></div>
+    </div>
+    <div class="flip-colon" id="fcol2"><span class="flip-dot"></span><span class="flip-dot"></span></div>
+    <div class="flip-group" id="fgS">
+      <div class="flip-card" id="fc_s1"><div class="flip-gloss"></div><div class="flip-seam"></div><div class="flip-digit" id="fd_s1">0</div></div>
+      <div class="flip-card" id="fc_s2"><div class="flip-gloss"></div><div class="flip-seam"></div><div class="flip-digit" id="fd_s2">0</div></div>
+    </div>
+    <div class="weather-row">
+      <span class="weather-pill" id="weatherPill">天气加载中...</span>
+      <span class="theme-chip" id="themeChip">主题: 午夜蓝</span>
+    </div>
+  </div>
+
+  <!-- Per-seat independent mute controls -->
   <div class="seat-bar">
     <span class="seat-pill muse-on" id="seat_muse" onclick="toggleSeatMute('muse')">Muse 声</span>
     <span class="seat-pill agent-on" id="seat_agent" onclick="toggleSeatMute('agent')">Agent 声</span>
@@ -317,7 +547,7 @@
         <span class="ev-tag" id="heroEvent">就绪</span>
         <span class="hero-time" id="heroTime"></span>
       </div>
-      <div class="hero-title" id="heroTitle">多 AI 统一语音播报台</div>
+      <div class="hero-title" id="heroTitle">多 AI 统一语音播报台 v2</div>
       <div class="hero-text" id="heroText">已就绪。点上方席位按钮可单独静音；任务开始、完成、待拍板会自动带提示音播报。</div>
       <div class="hero-status">
         <span id="queueInfo">队列空闲</span>
@@ -338,9 +568,9 @@
 
   <div class="overlay" id="overlay" onclick="unlockAudio()">
     <div class="overlay-box">
-      <div class="wake-btn">点我开启 AI 播报台</div>
+      <div class="wake-btn">点我开启 Phone 播报台</div>
       <div class="overlay-tip">
-        首次点击解锁旧设备扬声器自动播报<br>
+        首次点击解锁 iOS 扬声器自动播报<br>
         支持按席位单独静音 · 播报前短提示音<br>
         建议插电并将「自动锁定」设为「永不」
       </div>
@@ -350,7 +580,7 @@
   <audio id="player" preload="auto" playsinline webkit-playsinline></audio>
 
   <script>
-    /* Strictly ES5 for legacy iOS 10.3.3 Safari (iPhone 5c / iPad 4) & any browser */
+    /* Strictly ES5 for Old Phone / iOS 10.3.3 Safari */
     var player = document.getElementById("player");
     var overlay = document.getElementById("overlay");
     var connDot = document.getElementById("connDot");
@@ -378,7 +608,8 @@
     var lastSeenId = -1;
     var playQueue = [];
     var isPlaying = false;
-    var playStage = "idle";
+    var playStage = "idle"; // idle | chime | speech
+    var playToken = 0;
     var currentMsg = null;
     var playWatchdog = null;
     var serverMuted = false;
@@ -386,17 +617,107 @@
     var mutedSeats = { muse: false, agent: false, gemini: false, gpt: false, other: false };
     var recentCache = [];
 
-    function pad2(n) { return n < 10 ? "0" + n : "" + n; }
+    function pad2(n) {
+      return n < 10 ? "0" + n : "" + n;
+    }
+
+    var WEEK_NAMES = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
+    var CLOCK_THEMES = [
+      "theme-midnight",
+      "theme-rainbow",
+      "theme-starlight",
+      "theme-purple",
+      "theme-cyber",
+      "theme-nixie",
+      "theme-matrix"
+    ];
+    var CLOCK_THEME_NAMES = ["午夜蓝", "彩虹", "星光", "魅紫", "赛博青", "辉光管", "黑客绿"];
+    var clockThemeIdx = 0;
+    var lastDigits = { h1: "", h2: "", m1: "", m2: "", s1: "", s2: "" };
+    var weatherPill = document.getElementById("weatherPill");
+    var themeChip = document.getElementById("themeChip");
+    var fcol1 = document.getElementById("fcol1");
+    var fcol2 = document.getElementById("fcol2");
+
+    function applyClockTheme(idx) {
+      clockThemeIdx = idx % CLOCK_THEMES.length;
+      document.body.className = CLOCK_THEMES[clockThemeIdx];
+      if (themeChip) themeChip.innerHTML = "主题: " + CLOCK_THEME_NAMES[clockThemeIdx];
+      try {
+        localStorage.setItem("ai旧手机_clock_theme", "" + clockThemeIdx);
+      } catch (e) {}
+    }
+
+    function cycleClockTheme() {
+      applyClockTheme(clockThemeIdx + 1);
+    }
+
+    try {
+      var savedTheme = parseInt(localStorage.getItem("ai旧手机_clock_theme") || "0", 10);
+      if (!isNaN(savedTheme) && savedTheme >= 0 && savedTheme < CLOCK_THEMES.length) {
+        clockThemeIdx = savedTheme;
+      }
+    } catch (e) {}
+    applyClockTheme(clockThemeIdx);
+
+    function fetchWeatherNow() {
+      xhrJson("GET", "/api/weather?t=" + new Date().getTime(), null, function (err, w) {
+        if (!weatherPill) return;
+        if (err || !w || !w.ok) {
+          weatherPill.innerHTML = "Weather · 暂无天气";
+          return;
+        }
+        var txt = (w.icon ? w.icon + " " : "") +
+          (w.city || "Weather") + " " +
+          (w.desc || "") + " " +
+          w.temp + "°C (" + w.tmin + "~" + w.tmax + "°C)";
+        weatherPill.innerHTML = escapeHtml(txt);
+      });
+    }
+    fetchWeatherNow();
+    setInterval(fetchWeatherNow, 900000);
+
+    function setFlipDigit(key, val) {
+      if (lastDigits[key] === val) return;
+      lastDigits[key] = val;
+      var card = document.getElementById("fc_" + key);
+      var el = document.getElementById("fd_" + key);
+      if (!card || !el) return;
+      el.innerHTML = val;
+      card.className = "flip-card flipping";
+      setTimeout(function () {
+        card.className = "flip-card";
+      }, 360);
+    }
+
     function updateClock() {
       var d = new Date();
-      clockText.innerHTML = pad2(d.getHours()) + ":" + pad2(d.getMinutes());
+      var hh = pad2(d.getHours());
+      var mm = pad2(d.getMinutes());
+      var ss = pad2(d.getSeconds());
+      setFlipDigit("h1", hh.charAt(0));
+      setFlipDigit("h2", hh.charAt(1));
+      setFlipDigit("m1", mm.charAt(0));
+      setFlipDigit("m2", mm.charAt(1));
+      setFlipDigit("s1", ss.charAt(0));
+      setFlipDigit("s2", ss.charAt(1));
+
+      var dim = (d.getSeconds() % 2) === 1;
+      if (fcol1) fcol1.className = dim ? "flip-colon dim" : "flip-colon";
+      if (fcol2) fcol2.className = dim ? "flip-colon dim" : "flip-colon";
+
+      clockText.innerHTML = (d.getMonth() + 1) + "月" + d.getDate() + "日 " + WEEK_NAMES[d.getDay()];
     }
     updateClock();
-    setInterval(updateClock, 5000);
+    setInterval(updateClock, 500);
 
     function escapeHtml(s) {
       s = s ? "" + s : "";
-      return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+      return s
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
     }
 
     function badgeClassFor(seatKey, source) {
@@ -432,18 +753,26 @@
       var xhr = new XMLHttpRequest();
       xhr.open(method, url, true);
       xhr.timeout = 4000;
-      if (method === "POST") xhr.setRequestHeader("Content-Type", "application/json");
+      if (method === "POST") {
+        xhr.setRequestHeader("Content-Type", "application/json");
+      }
       xhr.onreadystatechange = function () {
         if (xhr.readyState === 4) {
           if (xhr.status >= 200 && xhr.status < 300) {
-            try { if (cb) cb(null, JSON.parse(xhr.responseText)); }
-            catch (e) { if (cb) cb("parse_error", null); }
+            try {
+              var parsed = JSON.parse(xhr.responseText);
+              if (cb) cb(null, parsed);
+            } catch (e) {
+              if (cb) cb("parse_error", null);
+            }
           } else {
             if (cb) cb("http_" + xhr.status, null);
           }
         }
       };
-      xhr.ontimeout = function () { if (cb) cb("timeout", null); };
+      xhr.ontimeout = function () {
+        if (cb) cb("timeout", null);
+      };
       xhr.send(method === "POST" ? JSON.stringify(bodyObj || {}) : null);
     }
 
@@ -454,7 +783,9 @@
       try {
         player.src = "/audio/silence.wav";
         var p = player.play();
-        if (p && p.catch) p.catch(function () {});
+        if (p && p.catch) {
+          p.catch(function () {});
+        }
       } catch (e) {}
       pollNow();
     }
@@ -480,7 +811,8 @@
 
     function renderHistory(list) {
       recentCache = list || [];
-      var html = "", i, m, em;
+      var html = "";
+      var i, m, em;
       for (i = 0; i < recentCache.length; i++) {
         m = recentCache[i];
         em = eventMeta(m.event);
@@ -493,7 +825,9 @@
           '<div class="hist-body">' + escapeHtml(m.text) + '</div>' +
           '</div>';
       }
-      if (!html) html = '<div style="color:#475569;font-size:13px;padding:12px 4px;">暂无历史播报，点下方「测试急促音」试试看。</div>';
+      if (!html) {
+        html = '<div style="color:#475569;font-size:13px;padding:12px 4px;">暂无历史播报，点下方「测试急促音」试试看。</div>';
+      }
       histList.innerHTML = html;
     }
 
@@ -504,87 +838,164 @@
         queueInfo.innerHTML = playQueue.length > 0 ? ("播报中 · 队列还有 " + playQueue.length + " 条") : "正在播报";
       } else {
         connDot.className = "dot";
-        if (serverMuted) topStatus.innerHTML = "已全局静音";
-        else if (serverQuietNow) topStatus.innerHTML = "安静时段 (仅紧急发声)";
-        else topStatus.innerHTML = "在线待命";
+        if (serverMuted) {
+          topStatus.innerHTML = "已全局静音";
+        } else if (serverQuietNow) {
+          topStatus.innerHTML = "凌晨安静时段 02-06 (仅紧急发声)";
+        } else {
+          topStatus.innerHTML = "在线待命";
+        }
         queueInfo.innerHTML = playQueue.length > 0 ? ("等待播报: " + playQueue.length + " 条") : "队列空闲";
       }
     }
 
-    function finishCurrentPlayback() {
-      if (playWatchdog) { clearTimeout(playWatchdog); playWatchdog = null; }
+    function finishCurrentPlayback(token) {
+      if (typeof token === "number" && token !== playToken) return;
+      if (playWatchdog) {
+        clearTimeout(playWatchdog);
+        playWatchdog = null;
+      }
       isPlaying = false;
       playStage = "idle";
       heroCard.className = "hero-card";
       updateQueueStatus();
-      setTimeout(drainQueue, 320);
+      setTimeout(drainQueue, 380);
     }
 
-    function startSpeechTrack(msg) {
-      if (!msg || !msg.audio_url) { finishCurrentPlayback(); return; }
+    function playMediaSrc(srcUrl, token, onReadyFallback) {
+      player.oncanplay = null;
+      try {
+        player.pause();
+      } catch (e) {}
+      player.src = srcUrl;
+      player.load();
+
+      var started = false;
+      function tryStart() {
+        if (started || token !== playToken) return;
+        started = true;
+        try {
+          var p = player.play();
+          if (p && p.catch) {
+            p.catch(function () {
+              // Do NOT prematurely skip to next message on transient load abort;
+              // wait briefly or let watchdog handle true playback failure.
+              if (token === playToken && onReadyFallback) {
+                setTimeout(function () {
+                  if (token === playToken && player.paused && player.readyState >= 2) {
+                    try { player.play(); } catch (e2) {}
+                  }
+                }, 250);
+              }
+            });
+          }
+        } catch (e) {}
+      }
+
+      player.oncanplay = function () {
+        player.oncanplay = null;
+        tryStart();
+      };
+      tryStart();
+    }
+
+    function startSpeechTrack(msg, token) {
+      if (token !== playToken) return;
+      if (!msg || !msg.audio_url) {
+        finishCurrentPlayback(token);
+        return;
+      }
       playStage = "speech";
       updateQueueStatus();
       if (playWatchdog) clearTimeout(playWatchdog);
-      var estMs = Math.max(8000, ((msg.text || "").length * 320) + 6500);
-      playWatchdog = setTimeout(function () { finishCurrentPlayback(); }, estMs);
-      try {
-        player.src = msg.audio_url + "?t=" + new Date().getTime();
-        player.load();
-        var p = player.play();
-        if (p && p.catch) p.catch(function () { finishCurrentPlayback(); });
-      } catch (e) { finishCurrentPlayback(); }
+      // Generous watchdog so long speeches are never cut short
+      var estMs = Math.max(12000, ((msg.text || "").length * 360) + 8000);
+      playWatchdog = setTimeout(function () {
+        finishCurrentPlayback(token);
+      }, estMs);
+
+      playMediaSrc(msg.audio_url + "?t=" + new Date().getTime(), token, true);
     }
 
     function playSingleMessage(msg, forceSpeak) {
       renderHero(msg, false);
       var seatMuted = !!(msg.seat_key && mutedSeats[msg.seat_key]);
       var quietBlocked = serverQuietNow && msg.priority !== "urgent";
-      if ((!forceSpeak && (serverMuted || seatMuted || quietBlocked)) || !msg.audio_url) {
-        if (seatMuted && !forceSpeak) queueInfo.innerHTML = msg.source + " 已单独静音（仅显字幕）";
+      var shouldSilence = !forceSpeak && (serverMuted || seatMuted || quietBlocked);
+
+      if (shouldSilence || !msg.audio_url) {
+        if (seatMuted && !forceSpeak) {
+          queueInfo.innerHTML = msg.source + " 已单独静音（仅显字幕）";
+        }
         updateQueueStatus();
         setTimeout(drainQueue, 280);
         return;
       }
+
+      playToken += 1;
+      var myToken = playToken;
       isPlaying = true;
       renderHero(msg, true);
+
+      // Atomic playback unit: chime + speech under the same playToken lock
       var chimeUrl = msg.chime_url || "/audio/chime_normal.wav";
       playStage = "chime";
       updateQueueStatus();
+
       if (playWatchdog) clearTimeout(playWatchdog);
       playWatchdog = setTimeout(function () {
-        if (playStage === "chime") startSpeechTrack(msg);
+        if (myToken === playToken && playStage === "chime") {
+          startSpeechTrack(msg, myToken);
+        }
       }, 2200);
-      try {
-        player.src = chimeUrl;
-        player.load();
-        var p = player.play();
-        if (p && p.catch) p.catch(function () { startSpeechTrack(msg); });
-      } catch (e) { startSpeechTrack(msg); }
+
+      playMediaSrc(chimeUrl, myToken, false);
     }
 
     function drainQueue() {
-      if (!unlocked || isPlaying || playQueue.length === 0) { updateQueueStatus(); return; }
-      playSingleMessage(playQueue.shift(), false);
+      if (!unlocked || isPlaying || playQueue.length === 0) {
+        updateQueueStatus();
+        return;
+      }
+      var nextMsg = playQueue.shift();
+      playSingleMessage(nextMsg, false);
     }
 
     player.onended = function () {
-      if (playStage === "chime") startSpeechTrack(currentMsg);
-      else if (playStage === "speech") finishCurrentPlayback();
+      var tok = playToken;
+      if (playStage === "chime") {
+        setTimeout(function () {
+          startSpeechTrack(currentMsg, tok);
+        }, 120);
+      } else if (playStage === "speech") {
+        finishCurrentPlayback(tok);
+      }
     };
     player.onerror = function () {
-      if (playStage === "chime") startSpeechTrack(currentMsg);
-      else if (playStage === "speech") finishCurrentPlayback();
+      var tok = playToken;
+      // Ignore spurious error events fired during src swap if player has already started loading new src
+      if (player.networkState === 2) return;
+      if (playStage === "chime") {
+        startSpeechTrack(currentMsg, tok);
+      } else if (playStage === "speech") {
+        finishCurrentPlayback(tok);
+      }
     };
 
     function skipCurrent() {
+      playToken += 1;
       playStage = "idle";
-      try { player.pause(); player.currentTime = 0; } catch (e) {}
-      finishCurrentPlayback();
+      try {
+        player.pause();
+        player.currentTime = 0;
+      } catch (e) {}
+      finishCurrentPlayback(playToken);
     }
 
     function replayCurrent() {
       if (!currentMsg) return;
       if (!unlocked) unlockAudio();
+      playToken += 1;
       playStage = "idle";
       try { player.pause(); } catch (e) {}
       isPlaying = false;
@@ -594,6 +1005,7 @@
     function playHistoryByIndex(idx) {
       if (idx < 0 || idx >= recentCache.length) return;
       if (!unlocked) unlockAudio();
+      playToken += 1;
       playStage = "idle";
       try { player.pause(); } catch (e) {}
       isPlaying = false;
@@ -602,13 +1014,29 @@
 
     function sendTest() {
       if (!unlocked) unlockAudio();
-      xhrJson("POST", "/api/test", { event: "decision" }, function () { setTimeout(pollNow, 500); });
+      xhrJson("POST", "/api/test", { event: "decision" }, function () {
+        setTimeout(pollNow, 500);
+      });
     }
-    function toggleMute() { xhrJson("POST", "/api/toggle_mute", {}, function () { pollNow(); }); }
-    function toggleQuiet() { xhrJson("POST", "/api/toggle_quiet", {}, function () { pollNow(); }); }
+
+    function toggleMute() {
+      xhrJson("POST", "/api/toggle_mute", {}, function () {
+        pollNow();
+      });
+    }
+
+    function toggleQuiet() {
+      xhrJson("POST", "/api/toggle_quiet", {}, function () {
+        pollNow();
+      });
+    }
+
     function toggleSeatMute(seatKey) {
       xhrJson("POST", "/api/toggle_seat_mute", { seat: seatKey }, function (err, data) {
-        if (!err && data && data.muted_seats) { mutedSeats = data.muted_seats; renderSeatBar(); }
+        if (!err && data && data.muted_seats) {
+          mutedSeats = data.muted_seats;
+          renderSeatBar();
+        }
         pollNow();
       });
     }
@@ -625,7 +1053,7 @@
       if (pollInFlight) return;
       pollInFlight = true;
       var sinceParam = lastSeenId < 0 ? 0 : lastSeenId;
-      var url = "/api/poll?since=" + sinceParam + "&unlocked=" + (unlocked ? "1" : "0") + "&ui=v2.2&t=" + new Date().getTime();
+      var url = "/api/poll?since=" + sinceParam + "&unlocked=" + (unlocked ? "1" : "0") + "&ui=v2.3&t=" + new Date().getTime();
       xhrJson("GET", url, null, function (err, data) {
         pollInFlight = false;
         if (err || !data) {
@@ -634,9 +1062,13 @@
           scheduleNextPoll(1500);
           return;
         }
+
         serverMuted = !!data.muted;
         serverQuietNow = !!data.quiet_now;
-        if (data.muted_seats) { mutedSeats = data.muted_seats; renderSeatBar(); }
+        if (data.muted_seats) {
+          mutedSeats = data.muted_seats;
+          renderSeatBar();
+        }
         btnMute.innerHTML = serverMuted ? "总静音: 开" : "总静音: 关";
         btnMute.className = serverMuted ? "ctrl-btn warn" : "ctrl-btn";
         btnQuiet.innerHTML = data.quiet_mode_enabled ? "夜间静音: 开" : "夜间静音: 关";
@@ -646,16 +1078,20 @@
         if (lastSeenId < 0) {
           lastSeenId = serverSeq;
           renderHistory(data.recent || []);
-          if (data.recent && data.recent.length > 0) renderHero(data.recent[0], false);
+          if (data.recent && data.recent.length > 0) {
+            renderHero(data.recent[0], false);
+          }
           updateQueueStatus();
           scheduleNextPoll(1200);
           return;
         }
+
         if (serverSeq < lastSeenId) {
           lastSeenId = 0;
           scheduleNextPoll(400);
           return;
         }
+
         var newMsgs = data.new_messages || [];
         if (newMsgs.length > 0) {
           var i, seqVal;
