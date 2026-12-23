@@ -1,0 +1,1054 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <meta name="apple-mobile-web-app-title" content="AI时钟播报台">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b101b'/%3E%3Ccircle cx='32' cy='32' r='16' fill='%2338bdf8'/%3E%3C/svg%3E">
+  <title>iPad · 3D 翻页时钟 &amp; AI 播报台</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      -webkit-user-select: none;
+      user-select: none;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background: #070b14;
+      color: #f1f5f9;
+      font-family: -apple-system, "PingFang SC", "Helvetica Neue", sans-serif;
+      overflow: hidden;
+      -webkit-transition: background 0.4s ease;
+      transition: background 0.4s ease;
+    }
+
+    /* Top Status + Weather + Theme Bar */
+    .topbar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 50px;
+      padding: 0 22px;
+      background: rgba(8, 12, 21, 0.85);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      line-height: 50px;
+      z-index: 10;
+      white-space: nowrap;
+      overflow: hidden;
+    }
+    .dot {
+      display: inline-block;
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      background: #22c55e;
+      margin-right: 8px;
+      vertical-align: middle;
+    }
+    .dot.offline { background: #ef4444; }
+    .dot.speaking { background: #f59e0b; }
+    .top-status {
+      font-size: 15px;
+      font-weight: 600;
+      color: #e2e8f0;
+      vertical-align: middle;
+      margin-right: 16px;
+    }
+    .date-pill {
+      display: inline-block;
+      padding: 4px 14px;
+      border-radius: 16px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      font-size: 14px;
+      font-weight: 600;
+      color: #cbd5e1;
+      line-height: 22px;
+      vertical-align: middle;
+    }
+    .top-right {
+      float: right;
+      height: 50px;
+      line-height: 50px;
+    }
+    .weather-pill {
+      display: inline-block;
+      padding: 4px 16px;
+      border-radius: 18px;
+      font-size: 15px;
+      font-weight: 600;
+      line-height: 24px;
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      color: #e2e8f0;
+      vertical-align: middle;
+      margin-right: 10px;
+    }
+    .theme-btn {
+      display: inline-block;
+      padding: 4px 14px;
+      border-radius: 18px;
+      font-size: 14px;
+      font-weight: 600;
+      line-height: 24px;
+      background: rgba(255, 255, 255, 0.07);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      color: #93c5fd;
+      vertical-align: middle;
+    }
+
+    /* Upper Giant 3D Flip Clock Stage */
+    .clock-stage {
+      position: fixed;
+      top: 50px;
+      left: 0;
+      right: 0;
+      height: 246px;
+      padding-top: 26px;
+      text-align: center;
+      font-size: 0;
+      white-space: nowrap;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      z-index: 5;
+    }
+    .flip-group {
+      display: inline-block;
+      vertical-align: middle;
+      font-size: 0;
+    }
+    .flip-card {
+      position: relative;
+      display: inline-block;
+      width: 126px;
+      height: 184px;
+      margin: 0 5px;
+      border-radius: 16px;
+      background: #101b33;
+      border: 1px solid #1e3a6d;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.58);
+      overflow: hidden;
+      vertical-align: middle;
+      -webkit-perspective: 500px;
+      perspective: 500px;
+    }
+    .flip-digit {
+      position: relative;
+      width: 100%;
+      height: 184px;
+      line-height: 184px;
+      font-size: 124px;
+      font-weight: 700;
+      color: #dce8ff;
+      text-align: center;
+      letter-spacing: -3px;
+      text-shadow: 0 4px 12px rgba(0, 0, 0, 0.65);
+    }
+    .flip-card.flipping .flip-digit {
+      -webkit-animation: flipPop 0.36s ease-out;
+      animation: flipPop 0.36s ease-out;
+    }
+    @-webkit-keyframes flipPop {
+      0% { -webkit-transform: rotateX(-75deg); opacity: 0.4; }
+      60% { -webkit-transform: rotateX(10deg); opacity: 1; }
+      100% { -webkit-transform: rotateX(0deg); opacity: 1; }
+    }
+    @keyframes flipPop {
+      0% { transform: rotateX(-75deg); opacity: 0.4; }
+      60% { transform: rotateX(10deg); opacity: 1; }
+      100% { transform: rotateX(0deg); opacity: 1; }
+    }
+    .flip-seam {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 50%;
+      height: 3px;
+      margin-top: -1.5px;
+      background: rgba(2, 4, 10, 0.85);
+      box-shadow: 0 1px 0 rgba(255, 255, 255, 0.08);
+      z-index: 3;
+    }
+    .flip-gloss {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 0;
+      height: 50%;
+      background: rgba(255, 255, 255, 0.04);
+      z-index: 2;
+      pointer-events: none;
+    }
+    .flip-colon {
+      display: inline-block;
+      width: 34px;
+      height: 184px;
+      vertical-align: middle;
+      text-align: center;
+      padding-top: 62px;
+    }
+    .flip-dot {
+      display: block;
+      width: 14px;
+      height: 14px;
+      margin: 0 auto 30px;
+      border-radius: 50%;
+      background: #5e9cff;
+      box-shadow: 0 0 14px rgba(94, 156, 255, 0.85);
+    }
+    .flip-colon.dim .flip-dot { opacity: 0.22; }
+
+    /* Full 7 Themes (synced from iPad Flip Clock) */
+    body.theme-rainbow { background: #07070c; }
+    body.theme-rainbow #fgH .flip-card { background: #261217; border-color: #7f1d1d; }
+    body.theme-rainbow #fgH .flip-digit { color: #ff6b6b; }
+    body.theme-rainbow #fgM .flip-card { background: #241c0d; border-color: #854d0e; }
+    body.theme-rainbow #fgM .flip-digit { color: #ffd166; }
+    body.theme-rainbow #fgS .flip-card { background: #0d2218; border-color: #166534; }
+    body.theme-rainbow #fgS .flip-digit { color: #4ade80; }
+    body.theme-rainbow #fcol1 .flip-dot { background: #ffcc00; box-shadow: 0 0 14px rgba(255, 204, 0, 0.85); }
+    body.theme-rainbow #fcol2 .flip-dot { background: #34c759; box-shadow: 0 0 14px rgba(52, 199, 89, 0.85); }
+    body.theme-rainbow .weather-pill { color: #ffffff; border-color: rgba(255, 255, 255, 0.24); background: rgba(28, 28, 38, 0.72); }
+
+    body.theme-midnight { background: #070b14; }
+    body.theme-midnight .flip-card { background: #101b33; border-color: #1e3a6d; }
+    body.theme-midnight .flip-digit { color: #dce8ff; }
+    body.theme-midnight .flip-dot { background: #5e9cff; box-shadow: 0 0 14px rgba(94, 156, 255, 0.85); }
+    body.theme-midnight .weather-pill { color: #dce8ff; border-color: rgba(140, 180, 255, 0.28); background: rgba(20, 35, 68, 0.5); }
+
+    body.theme-starlight { background: #0c0b09; }
+    body.theme-starlight .flip-card { background: #1e1a13; border-color: #574832; }
+    body.theme-starlight .flip-digit { color: #f5e6cc; }
+    body.theme-starlight .flip-dot { background: #e8cfa0; box-shadow: 0 0 14px rgba(232, 207, 160, 0.85); }
+    body.theme-starlight .weather-pill { color: #f5e6cc; border-color: rgba(235, 205, 155, 0.3); background: rgba(55, 45, 30, 0.5); }
+
+    body.theme-purple { background: #0d0816; }
+    body.theme-purple .flip-card { background: #1c1130; border-color: #5b21b6; }
+    body.theme-purple .flip-digit { color: #e6d4ff; }
+    body.theme-purple .flip-dot { background: #bf7aff; box-shadow: 0 0 14px rgba(191, 122, 255, 0.85); }
+    body.theme-purple .weather-pill { color: #e6d4ff; border-color: rgba(185, 130, 255, 0.32); background: rgba(55, 28, 95, 0.5); }
+
+    body.theme-cyber { background: #050814; }
+    body.theme-cyber .flip-card { background: #091322; border-color: #164e63; }
+    body.theme-cyber .flip-digit { color: #7df6ff; text-shadow: 0 0 16px rgba(0, 240, 255, 0.45); }
+    body.theme-cyber .flip-dot { background: #00f0ff; box-shadow: 0 0 16px rgba(0, 240, 255, 0.9); }
+    body.theme-cyber .weather-pill { color: #7df6ff; border-color: rgba(0, 240, 255, 0.32); background: rgba(0, 200, 255, 0.12); }
+
+    body.theme-nixie { background: #0d0704; }
+    body.theme-nixie .flip-card { background: #190e08; border-color: #7c2d12; }
+    body.theme-nixie .flip-digit { color: #ffb86c; text-shadow: 0 0 16px rgba(255, 140, 36, 0.5); }
+    body.theme-nixie .flip-dot { background: #ff8c24; box-shadow: 0 0 16px rgba(255, 140, 36, 0.9); }
+    body.theme-nixie .weather-pill { color: #ffb86c; border-color: rgba(255, 120, 30, 0.32); background: rgba(255, 90, 0, 0.14); }
+
+    body.theme-matrix { background: #020a04; }
+    body.theme-matrix .flip-card { background: #06180a; border-color: #166534; }
+    body.theme-matrix .flip-digit { color: #5eff8f; text-shadow: 0 0 16px rgba(57, 255, 115, 0.48); }
+    body.theme-matrix .flip-dot { background: #39ff73; box-shadow: 0 0 16px rgba(57, 255, 115, 0.85); }
+    body.theme-matrix .weather-pill { color: #5eff8f; border-color: rgba(57, 255, 115, 0.32); background: rgba(0, 255, 80, 0.12); }
+
+    /* Lower Dual-Column AI Broadcast Workspace */
+    .lower-deck {
+      position: fixed;
+      top: 296px;
+      bottom: 60px;
+      left: 0;
+      right: 0;
+      padding: 16px 22px 12px;
+      overflow: hidden;
+    }
+    .col-left {
+      float: left;
+      width: 55%;
+      height: 100%;
+      padding-right: 16px;
+    }
+    .col-right {
+      float: right;
+      width: 45%;
+      height: 100%;
+      padding-left: 8px;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    /* Seat Mute Bar inside Left Column */
+    .seat-bar {
+      margin-bottom: 12px;
+      font-size: 0;
+      white-space: nowrap;
+    }
+    .seat-pill {
+      display: inline-block;
+      width: 23.5%;
+      height: 36px;
+      line-height: 34px;
+      margin-right: 2%;
+      border-radius: 18px;
+      font-size: 14px;
+      font-weight: 600;
+      text-align: center;
+      border: 1px solid #334155;
+      background: #131c2e;
+      color: #e2e8f0;
+    }
+    .seat-pill.last { margin-right: 0; }
+    .seat-pill.muse-on { border-color: #7c3aed; background: #2e1065; color: #ddd6fe; }
+    .seat-pill.agent-on { border-color: #2563eb; background: #172554; color: #bfdbfe; }
+    .seat-pill.gemini-on { border-color: #0891b2; background: #083344; color: #a5f3fc; }
+    .seat-pill.gpt-on { border-color: #059669; background: #064e3b; color: #a7f3d0; }
+    .seat-pill.muted {
+      border-color: #1e293b;
+      background: #0b0f19;
+      color: #475569;
+      text-decoration: line-through;
+    }
+
+    /* Hero Broadcast Card */
+    .hero-card {
+      background: rgba(15, 23, 42, 0.84);
+      border: 1px solid #24324a;
+      border-radius: 18px;
+      padding: 18px 20px;
+      height: 332px;
+      position: relative;
+      overflow: hidden;
+    }
+    .hero-card.speaking {
+      border-color: #f59e0b;
+      background: rgba(28, 22, 42, 0.92);
+    }
+    .hero-card.urgent {
+      border-color: #ef4444;
+      background: rgba(38, 16, 26, 0.92);
+    }
+    .hero-meta {
+      margin-bottom: 12px;
+      overflow: hidden;
+    }
+    .badge {
+      display: inline-block;
+      padding: 4px 14px;
+      border-radius: 14px;
+      font-size: 14px;
+      font-weight: 600;
+      color: #ffffff;
+      background: #4f46e5;
+      vertical-align: middle;
+      margin-right: 8px;
+    }
+    .badge-muse { background: #7c3aed; }
+    .badge-agent { background: #2563eb; }
+    .badge-gemini { background: #0891b2; }
+    .badge-gpt { background: #059669; }
+    .badge-alert { background: #dc2626; }
+
+    .ev-tag {
+      display: inline-block;
+      padding: 4px 11px;
+      border-radius: 12px;
+      font-size: 13px;
+      font-weight: 600;
+      vertical-align: middle;
+      background: #1e293b;
+      color: #cbd5e1;
+    }
+    .ev-start { background: #1e3a5f; color: #7dd3fc; }
+    .ev-done { background: #14532d; color: #86efac; }
+    .ev-decision { background: #7c2d12; color: #fdba74; }
+    .ev-alert { background: #7f1d1d; color: #fca5a5; }
+
+    .hero-time {
+      float: right;
+      font-size: 14px;
+      color: #94a3b8;
+      line-height: 28px;
+    }
+    .hero-title {
+      font-size: 20px;
+      font-weight: 600;
+      color: #93c5fd;
+      margin-bottom: 10px;
+    }
+    .hero-text {
+      font-size: 24px;
+      line-height: 1.52;
+      color: #ffffff;
+      word-wrap: break-word;
+      max-height: 175px;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+    .hero-status {
+      position: absolute;
+      left: 20px;
+      right: 20px;
+      bottom: 14px;
+      padding-top: 10px;
+      border-top: 1px solid rgba(255, 255, 255, 0.1);
+      font-size: 14px;
+      color: #94a3b8;
+      overflow: hidden;
+      line-height: 30px;
+    }
+    .mini-btn {
+      float: right;
+      padding: 0 14px;
+      height: 30px;
+      line-height: 28px;
+      margin-left: 8px;
+      border-radius: 15px;
+      border: 1px solid #334155;
+      background: #1e293b;
+      color: #e2e8f0;
+      font-size: 13px;
+    }
+
+    /* Right History Column */
+    .sec-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: #94a3b8;
+      margin: 2px 2px 10px;
+      letter-spacing: 0.5px;
+    }
+    .hist-item {
+      background: rgba(11, 17, 32, 0.8);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 12px;
+      padding: 12px 14px;
+      margin-bottom: 10px;
+    }
+    .hist-item:active { background: #162038; }
+    .hist-head {
+      font-size: 13px;
+      color: #94a3b8;
+      margin-bottom: 5px;
+      overflow: hidden;
+    }
+    .hist-src { font-weight: 600; color: #e2e8f0; }
+    .hist-time { float: right; color: #64748b; }
+    .hist-body {
+      font-size: 15px;
+      line-height: 1.45;
+      color: #cbd5e1;
+      word-wrap: break-word;
+    }
+
+    /* Bottom Control Bar */
+    .bottombar {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      height: 60px;
+      background: rgba(8, 12, 21, 0.92);
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      padding: 10px 22px;
+      text-align: center;
+      font-size: 0;
+      white-space: nowrap;
+      z-index: 10;
+    }
+    .ctrl-btn {
+      display: inline-block;
+      width: 23.5%;
+      height: 40px;
+      line-height: 38px;
+      margin: 0 0.7%;
+      border-radius: 20px;
+      border: 1px solid #334155;
+      background: #162033;
+      color: #e2e8f0;
+      font-size: 14px;
+      font-weight: 500;
+      text-align: center;
+      vertical-align: middle;
+    }
+    .ctrl-btn.on { border-color: #38bdf8; background: #0c4a6e; color: #e0f2fe; }
+    .ctrl-btn.warn { border-color: #ef4444; background: #450a0a; color: #fecaca; }
+
+    /* First-tap iOS 10 Audio Unlock Overlay */
+    .overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: rgba(5, 7, 12, 0.95);
+      z-index: 100;
+      text-align: center;
+    }
+    .overlay-box {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 380px;
+      margin-left: -190px;
+      margin-top: -110px;
+    }
+    .wake-btn {
+      display: block;
+      padding: 22px 26px;
+      border-radius: 36px;
+      background: #2563eb;
+      color: #ffffff;
+      font-size: 23px;
+      font-weight: 600;
+      box-shadow: 0 0 36px rgba(37, 99, 235, 0.65);
+    }
+    .overlay-tip {
+      margin-top: 20px;
+      font-size: 15px;
+      line-height: 1.7;
+      color: #94a3b8;
+    }
+
+    /* Portrait iPad adaptation (768x1024) */
+    @media (max-width: 820px) {
+      .flip-card { width: 100px; height: 150px; margin: 0 3px; }
+      .flip-digit { height: 150px; line-height: 150px; font-size: 98px; }
+      .flip-colon { width: 24px; height: 150px; padding-top: 48px; }
+      .clock-stage { height: 204px; padding-top: 22px; }
+      .lower-deck { top: 254px; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+      .col-left, .col-right { float: none; width: 100%; height: auto; padding: 0; }
+      .hero-card { height: auto; min-height: 220px; padding-bottom: 62px; margin-bottom: 16px; }
+    }
+  </style>
+</head>
+<body class="theme-midnight">
+  <div class="topbar">
+    <span class="dot" id="connDot"></span>
+    <span class="top-status" id="topStatus">待命监听中</span>
+    <span class="date-pill" id="dateText">--月--日</span>
+    <div class="top-right">
+      <span class="weather-pill" id="weatherPill">天气加载中...</span>
+      <span class="theme-btn" id="themeBtn" onclick="cycleClockTheme()">主题: 午夜蓝</span>
+    </div>
+  </div>
+
+  <!-- Upper Giant 3D Flip Clock -->
+  <div class="clock-stage" id="clockStage" onclick="cycleClockTheme()">
+    <div class="flip-group" id="fgH">
+      <div class="flip-card" id="fc_h1"><div class="flip-gloss"></div><div class="flip-seam"></div><div class="flip-digit" id="fd_h1">0</div></div>
+      <div class="flip-card" id="fc_h2"><div class="flip-gloss"></div><div class="flip-seam"></div><div class="flip-digit" id="fd_h2">0</div></div>
+    </div>
+    <div class="flip-colon" id="fcol1"><span class="flip-dot"></span><span class="flip-dot"></span></div>
+    <div class="flip-group" id="fgM">
+      <div class="flip-card" id="fc_m1"><div class="flip-gloss"></div><div class="flip-seam"></div><div class="flip-digit" id="fd_m1">0</div></div>
+      <div class="flip-card" id="fc_m2"><div class="flip-gloss"></div><div class="flip-seam"></div><div class="flip-digit" id="fd_m2">0</div></div>
+    </div>
+    <div class="flip-colon" id="fcol2"><span class="flip-dot"></span><span class="flip-dot"></span></div>
+    <div class="flip-group" id="fgS">
+      <div class="flip-card" id="fc_s1"><div class="flip-gloss"></div><div class="flip-seam"></div><div class="flip-digit" id="fd_s1">0</div></div>
+      <div class="flip-card" id="fc_s2"><div class="flip-gloss"></div><div class="flip-seam"></div><div class="flip-digit" id="fd_s2">0</div></div>
+    </div>
+  </div>
+
+  <!-- Lower Dual-Column AI Broadcast Workspace -->
+  <div class="lower-deck">
+    <div class="col-left">
+      <div class="seat-bar">
+        <span class="seat-pill muse-on" id="seat_muse" onclick="toggleSeatMute('muse')">Muse 声</span>
+        <span class="seat-pill agent-on" id="seat_agent" onclick="toggleSeatMute('agent')">Agent 声</span>
+        <span class="seat-pill gemini-on" id="seat_gemini" onclick="toggleSeatMute('gemini')">Gemini 声</span>
+        <span class="seat-pill gpt-on last" id="seat_gpt" onclick="toggleSeatMute('gpt')">GPT 声</span>
+      </div>
+
+      <div class="hero-card" id="heroCard">
+        <div class="hero-meta">
+          <span class="badge badge-agent" id="heroSource">待命</span>
+          <span class="ev-tag" id="heroEvent">就绪</span>
+          <span class="hero-time" id="heroTime"></span>
+        </div>
+        <div class="hero-title" id="heroTitle">iPad 多 AI 语音播报台</div>
+        <div class="hero-text" id="heroText">已就绪。轻点上方翻页时钟可切换 7 套主题；若 Phone 正在发声，可点底部「本机仅看字幕」避免双机回音。</div>
+        <div class="hero-status">
+          <span id="queueInfo">队列空闲</span>
+          <span class="mini-btn" onclick="skipCurrent()">跳过</span>
+          <span class="mini-btn" onclick="replayCurrent()">重播</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-right">
+      <div class="sec-title">最近播报记录（点击任意一条可重播）</div>
+      <div id="histList"></div>
+    </div>
+  </div>
+
+  <div class="bottombar">
+    <span class="ctrl-btn" id="btnTest" onclick="sendTest()">测试急促音</span>
+    <span class="ctrl-btn" id="btnLocalAudio" onclick="toggleLocalAudio()">本机发声: 开</span>
+    <span class="ctrl-btn" id="btnMute" onclick="toggleMute()">全局静音: 关</span>
+    <span class="ctrl-btn on" id="btnQuiet" onclick="toggleQuiet()">夜间静音: 开</span>
+  </div>
+
+  <div class="overlay" id="overlay" onclick="unlockAudio()">
+    <div class="overlay-box">
+      <div class="wake-btn">点我开启 iPad 播报台</div>
+      <div class="overlay-tip">
+        首次点击解锁 iOS 10 扬声器自动播报<br>
+        7 套 3D 翻页时钟主题 · 实时天气 · 四席位 AI 播报<br>
+        若 Phone 已在桌边发声，可在底部一键切「本机仅看字幕」
+      </div>
+    </div>
+  </div>
+
+  <audio id="player" preload="auto" playsinline webkit-playsinline></audio>
+
+  <script>
+    /* Strictly ES5 for iPad / iOS 10.3.3 Safari */
+    var player = document.getElementById("player");
+    var overlay = document.getElementById("overlay");
+    var connDot = document.getElementById("connDot");
+    var topStatus = document.getElementById("topStatus");
+    var dateText = document.getElementById("dateText");
+    var weatherPill = document.getElementById("weatherPill");
+    var themeBtn = document.getElementById("themeBtn");
+    var heroCard = document.getElementById("heroCard");
+    var heroSource = document.getElementById("heroSource");
+    var heroEvent = document.getElementById("heroEvent");
+    var heroTime = document.getElementById("heroTime");
+    var heroTitle = document.getElementById("heroTitle");
+    var heroText = document.getElementById("heroText");
+    var queueInfo = document.getElementById("queueInfo");
+    var histList = document.getElementById("histList");
+    var btnMute = document.getElementById("btnMute");
+    var btnQuiet = document.getElementById("btnQuiet");
+    var btnLocalAudio = document.getElementById("btnLocalAudio");
+    var fcol1 = document.getElementById("fcol1");
+    var fcol2 = document.getElementById("fcol2");
+
+    var SEAT_META = [
+      { key: "muse", name: "Muse", cls: "muse-on" },
+      { key: "agent", name: "Agent", cls: "agent-on" },
+      { key: "gemini", name: "Gemini", cls: "gemini-on" },
+      { key: "gpt", name: "GPT", cls: "gpt-on last" }
+    ];
+
+    var WEEK_NAMES = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
+    var CLOCK_THEMES = [
+      "theme-midnight",
+      "theme-rainbow",
+      "theme-starlight",
+      "theme-purple",
+      "theme-cyber",
+      "theme-nixie",
+      "theme-matrix"
+    ];
+    var CLOCK_THEME_NAMES = ["午夜蓝", "彩虹", "星光", "魅紫", "赛博青", "辉光管", "黑客绿"];
+    var clockThemeIdx = 0;
+    var lastDigits = { h1: "", h2: "", m1: "", m2: "", s1: "", s2: "" };
+
+    var unlocked = false;
+    var localAudioEnabled = true;
+    var lastSeenId = -1;
+    var playQueue = [];
+    var isPlaying = false;
+    var playStage = "idle";
+    var playToken = 0;
+    var currentMsg = null;
+    var playWatchdog = null;
+    var serverMuted = false;
+    var serverQuietNow = false;
+    var mutedSeats = { muse: false, agent: false, gemini: false, gpt: false, other: false };
+    var recentCache = [];
+    var pollTimer = null;
+    var pollInFlight = false;
+
+    function pad2(n) { return n < 10 ? "0" + n : "" + n; }
+
+    function escapeHtml(s) {
+      s = s ? "" + s : "";
+      return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    }
+
+    function applyClockTheme(idx) {
+      clockThemeIdx = idx % CLOCK_THEMES.length;
+      document.body.className = CLOCK_THEMES[clockThemeIdx];
+      if (themeBtn) themeBtn.innerHTML = "主题: " + CLOCK_THEME_NAMES[clockThemeIdx];
+      try { localStorage.setItem("ipad4_announcer_theme", "" + clockThemeIdx); } catch (e) {}
+    }
+
+    function cycleClockTheme() {
+      applyClockTheme(clockThemeIdx + 1);
+    }
+
+    try {
+      var savedT = parseInt(localStorage.getItem("ipad4_announcer_theme") || "0", 10);
+      if (!isNaN(savedT) && savedT >= 0 && savedT < CLOCK_THEMES.length) clockThemeIdx = savedT;
+      var savedLA = localStorage.getItem("ipad4_local_audio");
+      if (savedLA === "0") localAudioEnabled = false;
+    } catch (e) {}
+    applyClockTheme(clockThemeIdx);
+
+    function refreshLocalAudioBtn() {
+      btnLocalAudio.innerHTML = localAudioEnabled ? "本机发声: 开" : "本机仅看字幕";
+      btnLocalAudio.className = localAudioEnabled ? "ctrl-btn on" : "ctrl-btn";
+    }
+    refreshLocalAudioBtn();
+
+    function toggleLocalAudio() {
+      localAudioEnabled = !localAudioEnabled;
+      try { localStorage.setItem("ipad4_local_audio", localAudioEnabled ? "1" : "0"); } catch (e) {}
+      if (!localAudioEnabled) skipCurrent();
+      refreshLocalAudioBtn();
+    }
+
+    function setFlipDigit(key, val) {
+      if (lastDigits[key] === val) return;
+      lastDigits[key] = val;
+      var card = document.getElementById("fc_" + key);
+      var el = document.getElementById("fd_" + key);
+      if (!card || !el) return;
+      el.innerHTML = val;
+      card.className = "flip-card flipping";
+      setTimeout(function () { card.className = "flip-card"; }, 380);
+    }
+
+    function updateClock() {
+      var d = new Date();
+      var hh = pad2(d.getHours());
+      var mm = pad2(d.getMinutes());
+      var ss = pad2(d.getSeconds());
+      setFlipDigit("h1", hh.charAt(0));
+      setFlipDigit("h2", hh.charAt(1));
+      setFlipDigit("m1", mm.charAt(0));
+      setFlipDigit("m2", mm.charAt(1));
+      setFlipDigit("s1", ss.charAt(0));
+      setFlipDigit("s2", ss.charAt(1));
+      var dim = (d.getSeconds() % 2) === 1;
+      if (fcol1) fcol1.className = dim ? "flip-colon dim" : "flip-colon";
+      if (fcol2) fcol2.className = dim ? "flip-colon dim" : "flip-colon";
+      dateText.innerHTML = (d.getMonth() + 1) + "月" + d.getDate() + "日 " + WEEK_NAMES[d.getDay()];
+    }
+    updateClock();
+    setInterval(updateClock, 500);
+
+    function xhrJson(method, url, bodyObj, cb) {
+      var xhr = new XMLHttpRequest();
+      xhr.open(method, url, true);
+      xhr.timeout = 4000;
+      if (method === "POST") xhr.setRequestHeader("Content-Type", "application/json");
+      xhr.onreadystatechange = function () {
+        if (xhr.readyState === 4) {
+          if (xhr.status >= 200 && xhr.status < 300) {
+            try { if (cb) cb(null, JSON.parse(xhr.responseText)); }
+            catch (e) { if (cb) cb("parse_error", null); }
+          } else {
+            if (cb) cb("http_" + xhr.status, null);
+          }
+        }
+      };
+      xhr.ontimeout = function () { if (cb) cb("timeout", null); };
+      xhr.send(method === "POST" ? JSON.stringify(bodyObj || {}) : null);
+    }
+
+    function fetchWeatherNow() {
+      xhrJson("GET", "/api/weather?t=" + new Date().getTime(), null, function (err, w) {
+        if (!weatherPill) return;
+        if (err || !w || !w.ok) {
+          weatherPill.innerHTML = "Weather · 暂无天气";
+          return;
+        }
+        var txt = (w.icon ? w.icon + " " : "") + (w.city || "Weather") + " " + (w.desc || "") + " " + w.temp + "°C (" + w.tmin + "~" + w.tmax + "°C)";
+        weatherPill.innerHTML = escapeHtml(txt);
+      });
+    }
+    fetchWeatherNow();
+    setInterval(fetchWeatherNow, 900000);
+
+    function badgeClassFor(seatKey, source) {
+      if (seatKey === "muse") return "badge badge-muse";
+      if (seatKey === "agent") return "badge badge-agent";
+      if (seatKey === "gemini") return "badge badge-gemini";
+      if (seatKey === "gpt") return "badge badge-gpt";
+      var s = (source || "").toLowerCase();
+      if (s.indexOf("告警") !== -1 || s.indexOf("紧急") !== -1) return "badge badge-alert";
+      return "badge";
+    }
+
+    function eventMeta(ev) {
+      if (ev === "start") return { text: "开始", cls: "ev-tag ev-start" };
+      if (ev === "decision") return { text: "待拍板", cls: "ev-tag ev-decision" };
+      if (ev === "alert") return { text: "紧急", cls: "ev-tag ev-alert" };
+      return { text: "完成", cls: "ev-tag ev-done" };
+    }
+
+    function renderSeatBar() {
+      var i, m, el, isM;
+      for (i = 0; i < SEAT_META.length; i++) {
+        m = SEAT_META[i];
+        el = document.getElementById("seat_" + m.key);
+        if (!el) continue;
+        isM = !!mutedSeats[m.key];
+        el.className = isM ? ("seat-pill muted" + (i === 3 ? " last" : "")) : ("seat-pill " + m.cls);
+        el.innerHTML = m.name + (isM ? " 静" : " 声");
+      }
+    }
+
+    function unlockAudio() {
+      if (unlocked) return;
+      unlocked = true;
+      overlay.style.display = "none";
+      try {
+        player.src = "/audio/silence.wav";
+        var p = player.play();
+        if (p && p.catch) p.catch(function () {});
+      } catch (e) {}
+      pollNow();
+    }
+
+    function renderHero(msg, speaking) {
+      if (!msg) return;
+      currentMsg = msg;
+      heroSource.className = badgeClassFor(msg.seat_key, msg.source);
+      heroSource.innerHTML = escapeHtml(msg.source || "系统");
+      var em = eventMeta(msg.event);
+      heroEvent.className = em.cls;
+      heroEvent.innerHTML = em.text;
+      heroTime.innerHTML = escapeHtml(msg.time || "");
+      heroTitle.innerHTML = escapeHtml(msg.title || (msg.source + " · " + em.text));
+      heroText.innerHTML = escapeHtml(msg.text || "");
+      if (speaking) {
+        var isUrg = msg.priority === "urgent" || msg.event === "decision" || msg.event === "alert";
+        heroCard.className = isUrg ? "hero-card urgent" : "hero-card speaking";
+      } else {
+        heroCard.className = "hero-card";
+      }
+    }
+
+    function renderHistory(list) {
+      recentCache = list || [];
+      var html = "", i, m, em;
+      for (i = 0; i < recentCache.length; i++) {
+        m = recentCache[i];
+        em = eventMeta(m.event);
+        html +=
+          '<div class="hist-item" onclick="playHistoryByIndex(' + i + ')">' +
+          '<div class="hist-head">' +
+          '<span class="hist-src">' + escapeHtml(m.source) + ' [' + em.text + ']' + (m.title ? " · " + escapeHtml(m.title) : "") + '</span>' +
+          '<span class="hist-time">' + escapeHtml(m.time) + '</span>' +
+          '</div>' +
+          '<div class="hist-body">' + escapeHtml(m.text) + '</div>' +
+          '</div>';
+      }
+      if (!html) html = '<div style="color:#64748b;font-size:14px;padding:12px 4px;">暂无历史播报，点底部「测试急促音」试试看。</div>';
+      histList.innerHTML = html;
+    }
+
+    function updateQueueStatus() {
+      if (isPlaying) {
+        connDot.className = "dot speaking";
+        topStatus.innerHTML = playStage === "chime" ? "提示音..." : "正在播报...";
+        queueInfo.innerHTML = playQueue.length > 0 ? ("播报中 · 队列还有 " + playQueue.length + " 条") : "正在播报";
+      } else {
+        connDot.className = "dot";
+        if (!localAudioEnabled) topStatus.innerHTML = "在线 (本机仅看字幕)";
+        else if (serverMuted) topStatus.innerHTML = "已全局静音";
+        else if (serverQuietNow) topStatus.innerHTML = "凌晨安静时段 02-06";
+        else topStatus.innerHTML = "在线待命";
+        queueInfo.innerHTML = playQueue.length > 0 ? ("等待播报: " + playQueue.length + " 条") : "队列空闲";
+      }
+    }
+
+    function finishCurrentPlayback(token) {
+      if (typeof token === "number" && token !== playToken) return;
+      if (playWatchdog) { clearTimeout(playWatchdog); playWatchdog = null; }
+      isPlaying = false;
+      playStage = "idle";
+      heroCard.className = "hero-card";
+      updateQueueStatus();
+      setTimeout(drainQueue, 380);
+    }
+
+    function playMediaSrc(srcUrl, token, onReadyFallback) {
+      player.oncanplay = null;
+      try { player.pause(); } catch (e) {}
+      player.src = srcUrl;
+      player.load();
+      var started = false;
+      function tryStart() {
+        if (started || token !== playToken) return;
+        started = true;
+        try {
+          var p = player.play();
+          if (p && p.catch) {
+            p.catch(function () {
+              if (token === playToken && onReadyFallback) {
+                setTimeout(function () {
+                  if (token === playToken && player.paused && player.readyState >= 2) {
+                    try { player.play(); } catch (e2) {}
+                  }
+                }, 250);
+              }
+            });
+          }
+        } catch (e) {}
+      }
+      player.oncanplay = function () { player.oncanplay = null; tryStart(); };
+      tryStart();
+    }
+
+    function startSpeechTrack(msg, token) {
+      if (token !== playToken) return;
+      if (!msg || !msg.audio_url) { finishCurrentPlayback(token); return; }
+      playStage = "speech";
+      updateQueueStatus();
+      if (playWatchdog) clearTimeout(playWatchdog);
+      var estMs = Math.max(12000, ((msg.text || "").length * 360) + 8000);
+      playWatchdog = setTimeout(function () { finishCurrentPlayback(token); }, estMs);
+      playMediaSrc(msg.audio_url + "?t=" + new Date().getTime(), token, true);
+    }
+
+    function playSingleMessage(msg, forceSpeak) {
+      renderHero(msg, false);
+      var seatMuted = !!(msg.seat_key && mutedSeats[msg.seat_key]);
+      var quietBlocked = serverQuietNow && msg.priority !== "urgent";
+      var shouldSilence = !forceSpeak && (!localAudioEnabled || serverMuted || seatMuted || quietBlocked);
+      if (shouldSilence || !msg.audio_url) {
+        updateQueueStatus();
+        setTimeout(drainQueue, 280);
+        return;
+      }
+      playToken += 1;
+      var myToken = playToken;
+      isPlaying = true;
+      renderHero(msg, true);
+      var chimeUrl = msg.chime_url || "/audio/chime_normal.wav";
+      playStage = "chime";
+      updateQueueStatus();
+      if (playWatchdog) clearTimeout(playWatchdog);
+      playWatchdog = setTimeout(function () {
+        if (myToken === playToken && playStage === "chime") startSpeechTrack(msg, myToken);
+      }, 2200);
+      playMediaSrc(chimeUrl, myToken, false);
+    }
+
+    function drainQueue() {
+      if (!unlocked || isPlaying || playQueue.length === 0) { updateQueueStatus(); return; }
+      playSingleMessage(playQueue.shift(), false);
+    }
+
+    player.onended = function () {
+      var tok = playToken;
+      if (playStage === "chime") setTimeout(function () { startSpeechTrack(currentMsg, tok); }, 120);
+      else if (playStage === "speech") finishCurrentPlayback(tok);
+    };
+    player.onerror = function () {
+      var tok = playToken;
+      if (player.networkState === 2) return;
+      if (playStage === "chime") startSpeechTrack(currentMsg, tok);
+      else if (playStage === "speech") finishCurrentPlayback(tok);
+    };
+
+    function skipCurrent() {
+      playToken += 1;
+      playStage = "idle";
+      try { player.pause(); player.currentTime = 0; } catch (e) {}
+      finishCurrentPlayback(playToken);
+    }
+
+    function replayCurrent() {
+      if (!currentMsg) return;
+      if (!unlocked) unlockAudio();
+      playToken += 1;
+      playStage = "idle";
+      try { player.pause(); } catch (e) {}
+      isPlaying = false;
+      playSingleMessage(currentMsg, true);
+    }
+
+    function playHistoryByIndex(idx) {
+      if (idx < 0 || idx >= recentCache.length) return;
+      if (!unlocked) unlockAudio();
+      playToken += 1;
+      playStage = "idle";
+      try { player.pause(); } catch (e) {}
+      isPlaying = false;
+      playSingleMessage(recentCache[idx], true);
+    }
+
+    function sendTest() {
+      if (!unlocked) unlockAudio();
+      xhrJson("POST", "/api/test", { event: "decision" }, function () { setTimeout(pollNow, 500); });
+    }
+    function toggleMute() { xhrJson("POST", "/api/toggle_mute", {}, function () { pollNow(); }); }
+    function toggleQuiet() { xhrJson("POST", "/api/toggle_quiet", {}, function () { pollNow(); }); }
+    function toggleSeatMute(seatKey) {
+      xhrJson("POST", "/api/toggle_seat_mute", { seat: seatKey }, function (err, data) {
+        if (!err && data && data.muted_seats) { mutedSeats = data.muted_seats; renderSeatBar(); }
+        pollNow();
+      });
+    }
+
+    function scheduleNextPoll(delayMs) {
+      if (pollTimer) clearTimeout(pollTimer);
+      pollTimer = setTimeout(pollNow, delayMs || 1200);
+    }
+
+    function pollNow() {
+      if (pollInFlight) return;
+      pollInFlight = true;
+      var sinceParam = lastSeenId < 0 ? 0 : lastSeenId;
+      var url = "/api/poll?since=" + sinceParam + "&unlocked=" + (unlocked ? "1" : "0") + "&ui=ipad-v2.3&t=" + new Date().getTime();
+      xhrJson("GET", url, null, function (err, data) {
+        pollInFlight = false;
+        if (err || !data) {
+          connDot.className = "dot offline";
+          topStatus.innerHTML = "连接断开，重连中...";
+          scheduleNextPoll(1500);
+          return;
+        }
+        serverMuted = !!data.muted;
+        serverQuietNow = !!data.quiet_now;
+        if (data.muted_seats) { mutedSeats = data.muted_seats; renderSeatBar(); }
+        btnMute.innerHTML = serverMuted ? "全局静音: 开" : "全局静音: 关";
+        btnMute.className = serverMuted ? "ctrl-btn warn" : "ctrl-btn";
+        btnQuiet.innerHTML = data.quiet_mode_enabled ? "夜间静音: 开" : "夜间静音: 关";
+        btnQuiet.className = data.quiet_mode_enabled ? "ctrl-btn on" : "ctrl-btn";
+
+        var serverSeq = typeof data.latest_ready_seq === "number" ? data.latest_ready_seq : (data.latest_ready_id || 0);
+        if (lastSeenId < 0) {
+          lastSeenId = serverSeq;
+          renderHistory(data.recent || []);
+          if (data.recent && data.recent.length > 0) renderHero(data.recent[0], false);
+          updateQueueStatus();
+          scheduleNextPoll(1200);
+          return;
+        }
+        if (serverSeq < lastSeenId) {
+          lastSeenId = 0;
+          scheduleNextPoll(400);
+          return;
+        }
+        var newMsgs = data.new_messages || [];
+        if (newMsgs.length > 0) {
+          var i, seqVal;
+          for (i = 0; i < newMsgs.length; i++) {
+            seqVal = newMsgs[i].ready_seq || newMsgs[i].id;
+            if (seqVal > lastSeenId) {
+              lastSeenId = seqVal;
+              playQueue.push(newMsgs[i]);
+            }
+          }
+          renderHistory(data.recent || []);
+          drainQueue();
+        } else {
+          updateQueueStatus();
+        }
+        scheduleNextPoll(1200);
+      });
+    }
+
+    renderSeatBar();
+    pollNow();
+  </script>
+</body>
+</html>
