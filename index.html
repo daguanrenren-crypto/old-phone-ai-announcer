@@ -6,8 +6,8 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <meta name="apple-mobile-web-app-title" content="AI播报台">
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b101b'/%3E%3Ccircle cx='32' cy='32' r='16' fill='%2338bdf8'/%3E%3C/svg%3E">
-  <title>AI 播报台 · 翻页时钟</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231e5fa8'/%3E%3Ccircle cx='32' cy='32' r='16' fill='%23fde047'/%3E%3C/svg%3E">
+  <title>Phone · 苹果实景时钟 &amp; AI 播报台</title>
   <style>
     * {
       box-sizing: border-box;
@@ -20,24 +20,39 @@
       padding: 0;
       width: 100%;
       height: 100%;
-      background: #05070c;
-      color: #f1f5f9;
+      background: #0d1626;
+      color: #f8fafc;
       font-family: -apple-system, "PingFang SC", "Helvetica Neue", sans-serif;
       overflow: hidden;
+      -webkit-transition: background 0.45s ease;
+      transition: background 0.45s ease;
     }
 
-    /* Top Bar (compact) */
+    /* Fullscreen Dynamic Weather Canvas */
+    #weatherCanvas {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 0;
+      pointer-events: none;
+    }
+
+    /* Top Slim Bar */
     .topbar {
       position: fixed;
       top: 0;
       left: 0;
       right: 0;
-      height: 30px;
+      height: 34px;
       padding: 0 10px;
-      background: #080c15;
-      border-bottom: 1px solid #162033;
-      line-height: 30px;
+      background: rgba(8, 14, 24, 0.34);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+      line-height: 34px;
       z-index: 10;
+      white-space: nowrap;
+      overflow: hidden;
     }
     .dot {
       display: inline-block;
@@ -45,7 +60,7 @@
       height: 8px;
       border-radius: 50%;
       background: #22c55e;
-      margin-right: 5px;
+      margin-right: 6px;
       vertical-align: middle;
     }
     .dot.offline { background: #ef4444; }
@@ -53,33 +68,54 @@
     .top-title {
       font-size: 12px;
       font-weight: 600;
-      color: #cbd5e1;
+      color: rgba(255, 255, 255, 0.92);
       vertical-align: middle;
     }
-    .top-right {
+    .theme-pill {
       float: right;
-      font-size: 12px;
-      font-weight: 500;
-      color: #94a3b8;
-      letter-spacing: 0.5px;
+      margin-top: 5px;
+      height: 24px;
+      line-height: 22px;
+      padding: 0 10px;
+      border-radius: 12px;
+      background: rgba(0, 0, 0, 0.28);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      color: #f8fafc;
+      font-size: 11px;
+      font-weight: 600;
     }
 
-    /* 3D Flip Clock Deck + Weather Pill (Upper Half, 320px perfect fit) */
-    .clock-deck {
+    /* Main Content Stage (Fixed clean vertical layout for 320x568) */
+    .stage {
       position: fixed;
-      top: 30px;
+      top: 34px;
+      bottom: 50px;
       left: 0;
       right: 0;
-      height: 114px;
-      background: #060911;
-      border-bottom: 1px solid #162033;
+      z-index: 5;
+      padding: 6px 8px 6px;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    /* Prominent Date Row */
+    .date-row {
       text-align: center;
-      padding-top: 10px;
-      z-index: 10;
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: 1px;
+      color: #ffffff;
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
+      margin: 2px 0 8px;
+      white-space: nowrap;
+    }
+
+    /* Enlarged 3D Flip Clock Row (96px tall cards, 320px zero-overflow) */
+    .clock-row {
+      text-align: center;
       font-size: 0;
       white-space: nowrap;
-      -webkit-transition: background 0.35s ease;
-      transition: background 0.35s ease;
+      margin-bottom: 10px;
     }
     .flip-group {
       display: inline-block;
@@ -89,41 +125,41 @@
     .flip-card {
       position: relative;
       display: inline-block;
-      width: 42px;
-      height: 62px;
+      width: 45px;
+      height: 92px;
       margin: 0 1.5px;
-      border-radius: 7px;
-      background: #111827;
-      border: 1px solid #24324a;
-      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.55);
+      border-radius: 10px;
+      background: rgba(15, 28, 48, 0.48);
+      border: 1px solid rgba(255, 255, 255, 0.24);
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.28);
       overflow: hidden;
       vertical-align: middle;
-      -webkit-perspective: 240px;
-      perspective: 240px;
+      -webkit-perspective: 280px;
+      perspective: 280px;
     }
     .flip-digit {
       position: relative;
       width: 100%;
-      height: 62px;
-      line-height: 62px;
-      font-size: 40px;
+      height: 92px;
+      line-height: 92px;
+      font-size: 54px;
       font-weight: 700;
-      color: #f1f5f9;
+      color: #ffffff;
       text-align: center;
-      letter-spacing: -1px;
-      text-shadow: 0 2px 6px rgba(0, 0, 0, 0.65);
+      letter-spacing: -1.5px;
+      text-shadow: 0 2px 8px rgba(0, 0, 0, 0.42);
     }
     .flip-card.flipping .flip-digit {
       -webkit-animation: flipPop 0.34s ease-out;
       animation: flipPop 0.34s ease-out;
     }
     @-webkit-keyframes flipPop {
-      0% { -webkit-transform: rotateX(-72deg); opacity: 0.45; }
+      0% { -webkit-transform: rotateX(-74deg); opacity: 0.4; }
       60% { -webkit-transform: rotateX(10deg); opacity: 1; }
       100% { -webkit-transform: rotateX(0deg); opacity: 1; }
     }
     @keyframes flipPop {
-      0% { transform: rotateX(-72deg); opacity: 0.45; }
+      0% { transform: rotateX(-74deg); opacity: 0.4; }
       60% { transform: rotateX(10deg); opacity: 1; }
       100% { transform: rotateX(0deg); opacity: 1; }
     }
@@ -134,8 +170,8 @@
       top: 50%;
       height: 2px;
       margin-top: -1px;
-      background: rgba(2, 4, 10, 0.85);
-      box-shadow: 0 1px 0 rgba(255, 255, 255, 0.06);
+      background: rgba(0, 0, 0, 0.38);
+      box-shadow: 0 1px 0 rgba(255, 255, 255, 0.12);
       z-index: 3;
     }
     .flip-gloss {
@@ -144,184 +180,146 @@
       right: 0;
       top: 0;
       height: 50%;
-      background: rgba(255, 255, 255, 0.035);
+      background: rgba(255, 255, 255, 0.08);
       z-index: 2;
       pointer-events: none;
     }
     .flip-colon {
       display: inline-block;
-      width: 12px;
-      height: 62px;
+      width: 10px;
+      height: 92px;
       vertical-align: middle;
       text-align: center;
-      padding-top: 18px;
+      padding-top: 32px;
     }
     .flip-dot {
       display: block;
       width: 6px;
       height: 6px;
-      margin: 0 auto 12px;
+      margin: 0 auto 14px;
       border-radius: 50%;
-      background: #38bdf8;
-      box-shadow: 0 0 8px rgba(56, 189, 248, 0.85);
+      background: rgba(255, 255, 255, 0.85);
+      box-shadow: 0 0 8px rgba(255, 255, 255, 0.55);
     }
-    .flip-colon.dim .flip-dot {
-      opacity: 0.25;
+    .flip-colon.dim .flip-dot { opacity: 0.25; }
+
+    /* Big Standalone Apple-Style Weather Card (display: table for iOS 10.3.3) */
+    .weather-card {
+      width: 100%;
+      height: 96px;
+      border-radius: 16px;
+      background: rgba(15, 32, 56, 0.42);
+      border: 1px solid rgba(255, 255, 255, 0.24);
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.2);
+      margin-bottom: 10px;
+      display: table;
+      table-layout: fixed;
+      padding: 0 10px;
     }
-    .weather-row {
-      margin-top: 8px;
-      padding: 0 8px;
+    .w-left {
+      display: table-cell;
+      width: 45%;
+      vertical-align: middle;
       text-align: center;
+      border-right: 1px solid rgba(255, 255, 255, 0.18);
+      padding-right: 6px;
+      white-space: nowrap;
     }
-    .weather-pill {
+    .w-icon {
       display: inline-block;
-      padding: 3px 10px;
-      border-radius: 12px;
-      font-size: 11px;
-      font-weight: 600;
-      letter-spacing: 0.3px;
-      background: rgba(255, 255, 255, 0.06);
-      border: 1px solid rgba(255, 255, 255, 0.14);
-      color: #cbd5e1;
+      font-size: 34px;
       vertical-align: middle;
-      margin-right: 5px;
+      margin-right: 4px;
     }
-    .theme-chip {
+    .w-temp {
       display: inline-block;
-      padding: 3px 8px;
-      border-radius: 12px;
-      font-size: 10px;
-      font-weight: 600;
-      background: rgba(255, 255, 255, 0.05);
-      border: 1px solid rgba(255, 255, 255, 0.14);
-      color: #94a3b8;
+      font-size: 46px;
+      font-weight: 300;
+      letter-spacing: -1.5px;
+      color: #ffffff;
       vertical-align: middle;
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.28);
+    }
+    .w-right {
+      display: table-cell;
+      width: 55%;
+      vertical-align: middle;
+      padding-left: 12px;
+      text-align: left;
+    }
+    .w-city-desc {
+      font-size: 19px;
+      font-weight: 700;
+      color: #ffffff;
+      margin-bottom: 6px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      text-shadow: 0 1px 6px rgba(0, 0, 0, 0.3);
+    }
+    .w-range {
+      font-size: 14px;
+      font-weight: 500;
+      color: rgba(255, 255, 255, 0.88);
+      white-space: nowrap;
     }
 
-    /* Full 7 Themes synced from iPad Flip Clock */
-    body.theme-rainbow, body.theme-rainbow .clock-deck { background: #07070c; }
-    body.theme-rainbow #fgH .flip-card { background: #261217; border-color: #7f1d1d; }
-    body.theme-rainbow #fgH .flip-digit { color: #ff6b6b; }
-    body.theme-rainbow #fgM .flip-card { background: #241c0d; border-color: #854d0e; }
-    body.theme-rainbow #fgM .flip-digit { color: #ffd166; }
-    body.theme-rainbow #fgS .flip-card { background: #0d2218; border-color: #166534; }
-    body.theme-rainbow #fgS .flip-digit { color: #4ade80; }
-    body.theme-rainbow #fcol1 .flip-dot { background: #ffcc00; box-shadow: 0 0 10px rgba(255, 204, 0, 0.85); }
-    body.theme-rainbow #fcol2 .flip-dot { background: #34c759; box-shadow: 0 0 10px rgba(52, 199, 89, 0.85); }
-    body.theme-rainbow .weather-pill { color: #ffffff; border-color: rgba(255, 255, 255, 0.24); background: rgba(28, 28, 38, 0.72); }
-
-    body.theme-midnight, body.theme-midnight .clock-deck { background: #070b14; }
-    body.theme-midnight .flip-card { background: #101b33; border-color: #1e3a6d; }
-    body.theme-midnight .flip-digit { color: #dce8ff; }
-    body.theme-midnight .flip-dot { background: #5e9cff; box-shadow: 0 0 10px rgba(94, 156, 255, 0.85); }
-    body.theme-midnight .weather-pill { color: #dce8ff; border-color: rgba(140, 180, 255, 0.28); background: rgba(20, 35, 68, 0.5); }
-
-    body.theme-starlight, body.theme-starlight .clock-deck { background: #0c0b09; }
-    body.theme-starlight .flip-card { background: #1e1a13; border-color: #574832; }
-    body.theme-starlight .flip-digit { color: #f5e6cc; }
-    body.theme-starlight .flip-dot { background: #e8cfa0; box-shadow: 0 0 10px rgba(232, 207, 160, 0.8); }
-    body.theme-starlight .weather-pill { color: #f5e6cc; border-color: rgba(235, 205, 155, 0.3); background: rgba(55, 45, 30, 0.5); }
-
-    body.theme-purple, body.theme-purple .clock-deck { background: #0d0816; }
-    body.theme-purple .flip-card { background: #1c1130; border-color: #5b21b6; }
-    body.theme-purple .flip-digit { color: #e6d4ff; }
-    body.theme-purple .flip-dot { background: #bf7aff; box-shadow: 0 0 10px rgba(191, 122, 255, 0.85); }
-    body.theme-purple .weather-pill { color: #e6d4ff; border-color: rgba(185, 130, 255, 0.32); background: rgba(55, 28, 95, 0.5); }
-
-    body.theme-cyber, body.theme-cyber .clock-deck { background: #050814; }
-    body.theme-cyber .flip-card { background: #091322; border-color: #164e63; }
-    body.theme-cyber .flip-digit { color: #7df6ff; text-shadow: 0 0 10px rgba(0, 240, 255, 0.4); }
-    body.theme-cyber .flip-dot { background: #00f0ff; box-shadow: 0 0 10px rgba(0, 240, 255, 0.9); }
-    body.theme-cyber .weather-pill { color: #7df6ff; border-color: rgba(0, 240, 255, 0.32); background: rgba(0, 200, 255, 0.12); }
-
-    body.theme-nixie, body.theme-nixie .clock-deck { background: #0d0704; }
-    body.theme-nixie .flip-card { background: #190e08; border-color: #7c2d12; }
-    body.theme-nixie .flip-digit { color: #ffb86c; text-shadow: 0 0 10px rgba(255, 140, 36, 0.45); }
-    body.theme-nixie .flip-dot { background: #ff8c24; box-shadow: 0 0 10px rgba(255, 140, 36, 0.9); }
-    body.theme-nixie .weather-pill { color: #ffb86c; border-color: rgba(255, 120, 30, 0.32); background: rgba(255, 90, 0, 0.14); }
-
-    body.theme-matrix, body.theme-matrix .clock-deck { background: #020a04; }
-    body.theme-matrix .flip-card { background: #06180a; border-color: #166534; }
-    body.theme-matrix .flip-digit { color: #5eff8f; text-shadow: 0 0 10px rgba(57, 255, 115, 0.45); }
-    body.theme-matrix .flip-dot { background: #39ff73; box-shadow: 0 0 10px rgba(57, 255, 115, 0.85); }
-    body.theme-matrix .weather-pill { color: #5eff8f; border-color: rgba(57, 255, 115, 0.32); background: rgba(0, 255, 80, 0.12); }
-
-    /* Per-seat independent mute strip (font-size:0 eliminates 4px inline-block gaps -> zero overflow on 320px) */
+    /* 4-Seat Independent Mute Bar (zero overflow on 320px) */
     .seat-bar {
-      position: fixed;
-      top: 144px;
-      left: 0;
-      right: 0;
-      height: 36px;
-      background: rgba(8, 12, 21, 0.92);
-      border-bottom: 1px solid #1a2438;
-      padding: 4px 4px;
+      width: 100%;
+      margin-bottom: 8px;
       text-align: center;
       font-size: 0;
-      z-index: 10;
       white-space: nowrap;
     }
     .seat-pill {
       display: inline-block;
-      width: 23.5%;
-      height: 27px;
-      line-height: 25px;
+      width: 23.8%;
+      height: 28px;
+      line-height: 26px;
       margin: 0 0.6%;
-      border-radius: 13px;
+      border-radius: 14px;
       font-size: 11px;
       font-weight: 600;
       text-align: center;
-      border: 1px solid #334155;
-      background: #131c2e;
-      color: #e2e8f0;
-      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      background: rgba(15, 23, 42, 0.65);
+      color: #f8fafc;
     }
-    .seat-pill.muse-on { border-color: #7c3aed; background: #2e1065; color: #ddd6fe; }
-    .seat-pill.agent-on { border-color: #2563eb; background: #172554; color: #bfdbfe; }
-    .seat-pill.gemini-on { border-color: #0891b2; background: #083344; color: #a5f3fc; }
-    .seat-pill.gpt-on { border-color: #059669; background: #064e3b; color: #a7f3d0; }
+    .seat-pill.muse-on { border-color: #a78bfa; background: rgba(76, 29, 149, 0.78); color: #ede9fe; }
+    .seat-pill.agent-on { border-color: #60a5fa; background: rgba(30, 58, 138, 0.78); color: #dbeafe; }
+    .seat-pill.gemini-on { border-color: #22d3ee; background: rgba(14, 116, 144, 0.78); color: #cffafe; }
+    .seat-pill.gpt-on { border-color: #34d399; background: rgba(6, 95, 70, 0.78); color: #d1fae5; }
     .seat-pill.muted {
-      border-color: #1e293b;
-      background: #0b0f19;
-      color: #475569;
+      border-color: rgba(255, 255, 255, 0.12);
+      background: rgba(10, 14, 22, 0.55);
+      color: #64748b;
       text-decoration: line-through;
     }
 
-    /* Main Scrollable Area */
-    .main {
-      position: fixed;
-      top: 180px;
-      bottom: 52px;
-      left: 0;
-      right: 0;
-      overflow-y: auto;
-      -webkit-overflow-scrolling: touch;
-      padding: 9px 10px 12px;
-    }
-
-    /* Active Announcement Hero Card */
+    /* Compact Single Latest Broadcast Card (History hidden for clean focus) */
     .hero-card {
-      background: #0f172a;
-      border: 1px solid #24324a;
+      background: rgba(12, 24, 42, 0.56);
+      border: 1px solid rgba(255, 255, 255, 0.22);
       border-radius: 14px;
-      padding: 12px 13px;
-      margin-bottom: 10px;
+      padding: 10px 12px;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.2);
     }
     .hero-card.speaking {
-      border-color: #f59e0b;
-      background: #171526;
+      border-color: #fbbf24;
+      background: rgba(45, 28, 12, 0.76);
     }
     .hero-card.urgent {
-      border-color: #ef4444;
-      background: #1f1018;
+      border-color: #f87171;
+      background: rgba(65, 16, 24, 0.8);
     }
     .hero-meta {
-      margin-bottom: 8px;
+      margin-bottom: 6px;
       overflow: hidden;
     }
     .badge {
       display: inline-block;
-      padding: 2px 9px;
+      padding: 2px 8px;
       border-radius: 10px;
       font-size: 11px;
       font-weight: 600;
@@ -340,90 +338,60 @@
       display: inline-block;
       padding: 2px 7px;
       border-radius: 8px;
-      font-size: 11px;
+      font-size: 10px;
       font-weight: 600;
       vertical-align: middle;
-      background: #1e293b;
-      color: #cbd5e1;
+      background: rgba(255, 255, 255, 0.15);
+      color: #f8fafc;
     }
-    .ev-start { background: #1e3a5f; color: #7dd3fc; }
-    .ev-done { background: #14532d; color: #86efac; }
-    .ev-decision { background: #7c2d12; color: #fdba74; }
-    .ev-alert { background: #7f1d1d; color: #fca5a5; }
+    .ev-start { background: rgba(30, 58, 95, 0.85); color: #7dd3fc; }
+    .ev-done { background: rgba(20, 83, 45, 0.85); color: #86efac; }
+    .ev-decision { background: rgba(124, 45, 18, 0.9); color: #fdba74; }
+    .ev-alert { background: rgba(127, 29, 29, 0.9); color: #fca5a5; }
 
     .hero-time {
       float: right;
       font-size: 11px;
-      color: #94a3b8;
-      line-height: 20px;
+      color: rgba(255, 255, 255, 0.72);
+      line-height: 19px;
     }
     .hero-title {
-      font-size: 15px;
-      font-weight: 600;
-      color: #93c5fd;
-      margin-bottom: 5px;
+      font-size: 14px;
+      font-weight: 700;
+      color: #bae6fd;
+      margin-bottom: 4px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
     .hero-text {
-      font-size: 17px;
-      line-height: 1.48;
+      font-size: 14px;
+      line-height: 1.44;
       color: #ffffff;
       word-wrap: break-word;
+      max-height: 62px;
+      overflow-y: auto;
     }
     .hero-status {
-      margin-top: 10px;
-      padding-top: 8px;
-      border-top: 1px solid #1e293b;
-      font-size: 12px;
-      color: #94a3b8;
+      margin-top: 8px;
+      padding-top: 6px;
+      border-top: 1px solid rgba(255, 255, 255, 0.14);
+      font-size: 11px;
+      color: rgba(255, 255, 255, 0.78);
       overflow: hidden;
+      line-height: 22px;
     }
     .mini-btn {
       float: right;
-      padding: 3px 9px;
+      padding: 0 9px;
+      height: 22px;
+      line-height: 20px;
       margin-left: 6px;
-      border-radius: 10px;
-      border: 1px solid #334155;
-      background: #1e293b;
-      color: #e2e8f0;
-      font-size: 12px;
-    }
-
-    /* History Section */
-    .sec-title {
+      border-radius: 11px;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      background: rgba(255, 255, 255, 0.12);
+      color: #ffffff;
       font-size: 11px;
-      color: #64748b;
-      margin: 4px 2px 7px;
-      letter-spacing: 0.4px;
-    }
-    .hist-item {
-      background: #0b1120;
-      border: 1px solid #1e293b;
-      border-radius: 10px;
-      padding: 9px 11px;
-      margin-bottom: 7px;
-    }
-    .hist-item:active {
-      background: #162038;
-    }
-    .hist-head {
-      font-size: 12px;
-      color: #94a3b8;
-      margin-bottom: 3px;
-      overflow: hidden;
-    }
-    .hist-src {
-      font-weight: 600;
-      color: #cbd5e1;
-    }
-    .hist-time {
-      float: right;
-      color: #64748b;
-    }
-    .hist-body {
-      font-size: 13px;
-      line-height: 1.42;
-      color: #cbd5e1;
-      word-wrap: break-word;
     }
 
     /* Bottom Control Bar */
@@ -432,9 +400,9 @@
       bottom: 0;
       left: 0;
       right: 0;
-      height: 52px;
-      background: #0b101b;
-      border-top: 1px solid #1e293b;
+      height: 50px;
+      background: rgba(8, 14, 24, 0.42);
+      border-top: 1px solid rgba(255, 255, 255, 0.12);
       padding: 7px 6px;
       text-align: center;
       font-size: 0;
@@ -444,27 +412,67 @@
     .ctrl-btn {
       display: inline-block;
       width: 31%;
-      height: 36px;
-      line-height: 34px;
+      height: 34px;
+      line-height: 32px;
       margin: 0 1%;
-      border-radius: 18px;
-      border: 1px solid #334155;
-      background: #162033;
-      color: #e2e8f0;
+      border-radius: 17px;
+      border: 1px solid rgba(255, 255, 255, 0.24);
+      background: rgba(15, 28, 48, 0.56);
+      color: #f8fafc;
       font-size: 12px;
+      font-weight: 500;
       text-align: center;
       vertical-align: middle;
     }
-    .ctrl-btn.on {
-      border-color: #38bdf8;
-      background: #0c4a6e;
-      color: #e0f2fe;
-    }
-    .ctrl-btn.warn {
-      border-color: #ef4444;
-      background: #450a0a;
-      color: #fecaca;
-    }
+    .ctrl-btn.on { border-color: #7dd3fc; background: rgba(12, 74, 110, 0.72); color: #e0f2fe; }
+    .ctrl-btn.warn { border-color: #f87171; background: rgba(127, 29, 29, 0.78); color: #fecaca; }
+
+    /* ==================== 7 Classic Solid Themes (Switchable via Top Pill) ==================== */
+    body.theme-midnight { background: #070b14; }
+    body.theme-midnight .date-row { color: #dce8ff; }
+    body.theme-midnight .flip-card { background: #101b33; border-color: #1e3a6d; }
+    body.theme-midnight .flip-digit { color: #dce8ff; }
+    body.theme-midnight .weather-card { background: #0f1b33; border-color: #1e3a6d; }
+
+    body.theme-rainbow { background: #07070c; }
+    body.theme-rainbow #fgH .flip-card { background: #261217; border-color: #7f1d1d; }
+    body.theme-rainbow #fgH .flip-digit { color: #ff6b6b; }
+    body.theme-rainbow #fgM .flip-card { background: #241c0d; border-color: #854d0e; }
+    body.theme-rainbow #fgM .flip-digit { color: #ffd166; }
+    body.theme-rainbow #fgS .flip-card { background: #0d2218; border-color: #166534; }
+    body.theme-rainbow #fgS .flip-digit { color: #4ade80; }
+    body.theme-rainbow .weather-card { background: #141622; border-color: #334155; }
+
+    body.theme-starlight { background: #0c0b09; }
+    body.theme-starlight .date-row, body.theme-starlight .w-temp { color: #f5e6cc; }
+    body.theme-starlight .flip-card { background: #1e1a13; border-color: #574832; }
+    body.theme-starlight .flip-digit { color: #f5e6cc; }
+    body.theme-starlight .weather-card { background: #1c1811; border-color: #574832; }
+
+    body.theme-purple { background: #0d0816; }
+    body.theme-purple .date-row, body.theme-purple .w-temp { color: #e6d4ff; }
+    body.theme-purple .flip-card { background: #1c1130; border-color: #5b21b6; }
+    body.theme-purple .flip-digit { color: #e6d4ff; }
+    body.theme-purple .weather-card { background: #190f2b; border-color: #5b21b6; }
+
+    body.theme-cyber { background: #050814; }
+    body.theme-cyber .date-row, body.theme-cyber .w-temp { color: #7df6ff; text-shadow: 0 0 12px rgba(0, 240, 255, 0.45); }
+    body.theme-cyber .flip-card { background: #091322; border-color: #164e63; }
+    body.theme-cyber .flip-digit { color: #7df6ff; text-shadow: 0 0 10px rgba(0, 240, 255, 0.45); }
+    body.theme-cyber .weather-card { background: #081524; border-color: #164e63; }
+
+    body.theme-nixie { background: #0d0704; }
+    body.theme-nixie .date-row, body.theme-nixie .w-temp { color: #ffb86c; text-shadow: 0 0 12px rgba(255, 140, 36, 0.5); }
+    body.theme-nixie .flip-card { background: #190e08; border-color: #7c2d12; }
+    body.theme-nixie .flip-digit { color: #ffb86c; text-shadow: 0 0 12px rgba(255, 140, 36, 0.5); }
+    body.theme-nixie .flip-dot { background: #ff8c24; box-shadow: 0 0 10px rgba(255, 140, 36, 0.9); }
+    body.theme-nixie .weather-card { background: #261308; border-color: #9a3412; }
+
+    body.theme-matrix { background: #020a04; }
+    body.theme-matrix .date-row, body.theme-matrix .w-temp { color: #5eff8f; text-shadow: 0 0 12px rgba(57, 255, 115, 0.45); }
+    body.theme-matrix .flip-card { background: #06180a; border-color: #166534; }
+    body.theme-matrix .flip-digit { color: #5eff8f; text-shadow: 0 0 10px rgba(57, 255, 115, 0.45); }
+    body.theme-matrix .weather-card { background: #061a0b; border-color: #166534; }
 
     /* First-tap iOS 10 Audio Unlock Overlay */
     .overlay {
@@ -473,7 +481,7 @@
       left: 0;
       right: 0;
       bottom: 0;
-      background: rgba(5, 7, 12, 0.96);
+      background: rgba(5, 10, 20, 0.94);
       z-index: 100;
       text-align: center;
     }
@@ -483,7 +491,7 @@
       left: 50%;
       width: 270px;
       margin-left: -135px;
-      margin-top: -110px;
+      margin-top: -105px;
     }
     .wake-btn {
       display: block;
@@ -496,68 +504,74 @@
       box-shadow: 0 0 30px rgba(37, 99, 235, 0.6);
     }
     .overlay-tip {
-      margin-top: 18px;
+      margin-top: 16px;
       font-size: 13px;
       line-height: 1.65;
       color: #94a3b8;
     }
   </style>
 </head>
-<body>
+<body class="theme-apple">
+  <canvas id="weatherCanvas"></canvas>
+
   <div class="topbar">
     <span class="dot" id="connDot"></span>
-    <span class="top-title" id="topStatus">待命监听中</span>
-    <span class="top-right" id="clockText">--月--日</span>
+    <span class="top-title" id="topStatus">在线待命</span>
+    <span class="theme-pill" id="themePill" onclick="cycleTheme()">🎨 主题: 苹果实景</span>
   </div>
 
-  <!-- Upper Flip Clock Deck + Weather + 7-Theme Switcher -->
-  <div class="clock-deck" id="clockDeck" onclick="cycleClockTheme()">
-    <div class="flip-group" id="fgH">
-      <div class="flip-card" id="fc_h1"><div class="flip-gloss"></div><div class="flip-seam"></div><div class="flip-digit" id="fd_h1">0</div></div>
-      <div class="flip-card" id="fc_h2"><div class="flip-gloss"></div><div class="flip-seam"></div><div class="flip-digit" id="fd_h2">0</div></div>
-    </div>
-    <div class="flip-colon" id="fcol1"><span class="flip-dot"></span><span class="flip-dot"></span></div>
-    <div class="flip-group" id="fgM">
-      <div class="flip-card" id="fc_m1"><div class="flip-gloss"></div><div class="flip-seam"></div><div class="flip-digit" id="fd_m1">0</div></div>
-      <div class="flip-card" id="fc_m2"><div class="flip-gloss"></div><div class="flip-seam"></div><div class="flip-digit" id="fd_m2">0</div></div>
-    </div>
-    <div class="flip-colon" id="fcol2"><span class="flip-dot"></span><span class="flip-dot"></span></div>
-    <div class="flip-group" id="fgS">
-      <div class="flip-card" id="fc_s1"><div class="flip-gloss"></div><div class="flip-seam"></div><div class="flip-digit" id="fd_s1">0</div></div>
-      <div class="flip-card" id="fc_s2"><div class="flip-gloss"></div><div class="flip-seam"></div><div class="flip-digit" id="fd_s2">0</div></div>
-    </div>
-    <div class="weather-row">
-      <span class="weather-pill" id="weatherPill">天气加载中...</span>
-      <span class="theme-chip" id="themeChip">主题: 午夜蓝</span>
-    </div>
-  </div>
+  <div class="stage">
+    <div class="date-row" id="dateRow">2026年12月24日 周四</div>
 
-  <!-- Per-seat independent mute controls -->
-  <div class="seat-bar">
-    <span class="seat-pill muse-on" id="seat_muse" onclick="toggleSeatMute('muse')">Muse 声</span>
-    <span class="seat-pill agent-on" id="seat_agent" onclick="toggleSeatMute('agent')">Agent 声</span>
-    <span class="seat-pill gemini-on" id="seat_gemini" onclick="toggleSeatMute('gemini')">Gemini 声</span>
-    <span class="seat-pill gpt-on" id="seat_gpt" onclick="toggleSeatMute('gpt')">GPT 声</span>
-  </div>
+    <div class="clock-row" onclick="cycleTheme()">
+      <div class="flip-group" id="fgH">
+        <div class="flip-card" id="fc_h1"><div class="flip-gloss"></div><div class="flip-seam"></div><div class="flip-digit" id="fd_h1">0</div></div>
+        <div class="flip-card" id="fc_h2"><div class="flip-gloss"></div><div class="flip-seam"></div><div class="flip-digit" id="fd_h2">0</div></div>
+      </div>
+      <div class="flip-colon" id="fcol1"><span class="flip-dot"></span><span class="flip-dot"></span></div>
+      <div class="flip-group" id="fgM">
+        <div class="flip-card" id="fc_m1"><div class="flip-gloss"></div><div class="flip-seam"></div><div class="flip-digit" id="fd_m1">0</div></div>
+        <div class="flip-card" id="fc_m2"><div class="flip-gloss"></div><div class="flip-seam"></div><div class="flip-digit" id="fd_m2">0</div></div>
+      </div>
+      <div class="flip-colon" id="fcol2"><span class="flip-dot"></span><span class="flip-dot"></span></div>
+      <div class="flip-group" id="fgS">
+        <div class="flip-card" id="fc_s1"><div class="flip-gloss"></div><div class="flip-seam"></div><div class="flip-digit" id="fd_s1">0</div></div>
+        <div class="flip-card" id="fc_s2"><div class="flip-gloss"></div><div class="flip-seam"></div><div class="flip-digit" id="fd_s2">0</div></div>
+      </div>
+    </div>
 
-  <div class="main">
+    <div class="weather-card" id="weatherCard" onclick="cycleDemoWeather()">
+      <div class="w-left">
+        <span class="w-icon" id="wIcon">☁</span>
+        <span class="w-temp" id="wTemp">--°</span>
+      </div>
+      <div class="w-right">
+        <div class="w-city-desc" id="wCityDesc">Weather · 加载中</div>
+        <div class="w-range" id="wRange">低温 --° · 高温 --°</div>
+      </div>
+    </div>
+
+    <div class="seat-bar">
+      <span class="seat-pill muse-on" id="seat_muse" onclick="toggleSeatMute('muse')">Muse 声</span>
+      <span class="seat-pill agent-on" id="seat_agent" onclick="toggleSeatMute('agent')">Agent 声</span>
+      <span class="seat-pill gemini-on" id="seat_gemini" onclick="toggleSeatMute('gemini')">Gemini 声</span>
+      <span class="seat-pill gpt-on" id="seat_gpt" onclick="toggleSeatMute('gpt')">GPT 声</span>
+    </div>
+
     <div class="hero-card" id="heroCard">
       <div class="hero-meta">
         <span class="badge badge-agent" id="heroSource">待命</span>
         <span class="ev-tag" id="heroEvent">就绪</span>
         <span class="hero-time" id="heroTime"></span>
       </div>
-      <div class="hero-title" id="heroTitle">多 AI 统一语音播报台 v2</div>
-      <div class="hero-text" id="heroText">已就绪。点上方席位按钮可单独静音；任务开始、完成、待拍板会自动带提示音播报。</div>
+      <div class="hero-title" id="heroTitle">多 AI 语音播报台</div>
+      <div class="hero-text" id="heroText">已就绪。点右上角可切主题，点天气卡可预览各种实景特效。</div>
       <div class="hero-status">
         <span id="queueInfo">队列空闲</span>
         <span class="mini-btn" onclick="skipCurrent()">跳过</span>
         <span class="mini-btn" onclick="replayCurrent()">重播</span>
       </div>
     </div>
-
-    <div class="sec-title">最近播报（点击任意一条可重播）</div>
-    <div id="histList"></div>
   </div>
 
   <div class="bottombar">
@@ -570,8 +584,8 @@
     <div class="overlay-box">
       <div class="wake-btn">点我开启 Phone 播报台</div>
       <div class="overlay-tip">
+        苹果天气动态实景 · 3D 翻页时钟 · 四大 AI 播报<br>
         首次点击解锁 iOS 扬声器自动播报<br>
-        支持按席位单独静音 · 播报前短提示音<br>
         建议插电并将「自动锁定」设为「永不」
       </div>
     </div>
@@ -585,7 +599,13 @@
     var overlay = document.getElementById("overlay");
     var connDot = document.getElementById("connDot");
     var topStatus = document.getElementById("topStatus");
-    var clockText = document.getElementById("clockText");
+    var themePill = document.getElementById("themePill");
+    var dateRow = document.getElementById("dateRow");
+    var wIcon = document.getElementById("wIcon");
+    var wTemp = document.getElementById("wTemp");
+    var wCityDesc = document.getElementById("wCityDesc");
+    var wRange = document.getElementById("wRange");
+    var weatherCard = document.getElementById("weatherCard");
     var heroCard = document.getElementById("heroCard");
     var heroSource = document.getElementById("heroSource");
     var heroEvent = document.getElementById("heroEvent");
@@ -593,90 +613,72 @@
     var heroTitle = document.getElementById("heroTitle");
     var heroText = document.getElementById("heroText");
     var queueInfo = document.getElementById("queueInfo");
-    var histList = document.getElementById("histList");
     var btnMute = document.getElementById("btnMute");
     var btnQuiet = document.getElementById("btnQuiet");
+    var fcol1 = document.getElementById("fcol1");
+    var fcol2 = document.getElementById("fcol2");
 
+    var THEMES = [
+      { cls: "theme-apple",     name: "苹果实景" },
+      { cls: "theme-nixie",     name: "辉光管" },
+      { cls: "theme-midnight",  name: "午夜蓝" },
+      { cls: "theme-rainbow",   name: "彩虹" },
+      { cls: "theme-starlight", name: "星光" },
+      { cls: "theme-purple",    name: "魅紫" },
+      { cls: "theme-cyber",     name: "赛博青" },
+      { cls: "theme-matrix",    name: "黑客绿" }
+    ];
+    var WEEK_NAMES = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
     var SEAT_META = [
       { key: "muse", name: "Muse", cls: "muse-on" },
       { key: "agent", name: "Agent", cls: "agent-on" },
       { key: "gemini", name: "Gemini", cls: "gemini-on" },
       { key: "gpt", name: "GPT", cls: "gpt-on" }
     ];
+    var DEMO_SCENES = ["auto", "sunny", "cloudy", "rain", "storm", "snow", "fog", "night"];
+
+    var themeIdx = 0;
+    var realWeatherScene = "cloudy";
+    var demoSceneIdx = 0;
+    var activeScene = "cloudy";
+    var lastDigits = { h1: "", h2: "", m1: "", m2: "", s1: "", s2: "" };
 
     var unlocked = false;
     var lastSeenId = -1;
     var playQueue = [];
     var isPlaying = false;
-    var playStage = "idle"; // idle | chime | speech
+    var playStage = "idle";
     var playToken = 0;
     var currentMsg = null;
     var playWatchdog = null;
     var serverMuted = false;
     var serverQuietNow = false;
     var mutedSeats = { muse: false, agent: false, gemini: false, gpt: false, other: false };
-    var recentCache = [];
+    var pollTimer = null;
+    var pollInFlight = false;
 
-    function pad2(n) {
-      return n < 10 ? "0" + n : "" + n;
+    function pad2(n) { return n < 10 ? "0" + n : "" + n; }
+    function escapeHtml(s) {
+      s = s ? "" + s : "";
+      return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
     }
 
-    var WEEK_NAMES = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
-    var CLOCK_THEMES = [
-      "theme-midnight",
-      "theme-rainbow",
-      "theme-starlight",
-      "theme-purple",
-      "theme-cyber",
-      "theme-nixie",
-      "theme-matrix"
-    ];
-    var CLOCK_THEME_NAMES = ["午夜蓝", "彩虹", "星光", "魅紫", "赛博青", "辉光管", "黑客绿"];
-    var clockThemeIdx = 0;
-    var lastDigits = { h1: "", h2: "", m1: "", m2: "", s1: "", s2: "" };
-    var weatherPill = document.getElementById("weatherPill");
-    var themeChip = document.getElementById("themeChip");
-    var fcol1 = document.getElementById("fcol1");
-    var fcol2 = document.getElementById("fcol2");
-
-    function applyClockTheme(idx) {
-      clockThemeIdx = idx % CLOCK_THEMES.length;
-      document.body.className = CLOCK_THEMES[clockThemeIdx];
-      if (themeChip) themeChip.innerHTML = "主题: " + CLOCK_THEME_NAMES[clockThemeIdx];
-      try {
-        localStorage.setItem("ai旧手机_clock_theme", "" + clockThemeIdx);
-      } catch (e) {}
-    }
-
-    function cycleClockTheme() {
-      applyClockTheme(clockThemeIdx + 1);
-    }
-
+    /* Theme Management */
     try {
-      var savedTheme = parseInt(localStorage.getItem("ai旧手机_clock_theme") || "0", 10);
-      if (!isNaN(savedTheme) && savedTheme >= 0 && savedTheme < CLOCK_THEMES.length) {
-        clockThemeIdx = savedTheme;
-      }
+      var st = parseInt(localStorage.getItem("ai旧手机_apple_theme") || "0", 10);
+      if (!isNaN(st) && st >= 0 && st < THEMES.length) themeIdx = st;
     } catch (e) {}
-    applyClockTheme(clockThemeIdx);
 
-    function fetchWeatherNow() {
-      xhrJson("GET", "/api/weather?t=" + new Date().getTime(), null, function (err, w) {
-        if (!weatherPill) return;
-        if (err || !w || !w.ok) {
-          weatherPill.innerHTML = "Weather · 暂无天气";
-          return;
-        }
-        var txt = (w.icon ? w.icon + " " : "") +
-          (w.city || "Weather") + " " +
-          (w.desc || "") + " " +
-          w.temp + "°C (" + w.tmin + "~" + w.tmax + "°C)";
-        weatherPill.innerHTML = escapeHtml(txt);
-      });
+    function applyTheme(idx) {
+      themeIdx = idx % THEMES.length;
+      document.body.className = THEMES[themeIdx].cls;
+      themePill.innerHTML = "🎨 主题: " + THEMES[themeIdx].name;
+      try { localStorage.setItem("ai旧手机_apple_theme", "" + themeIdx); } catch (e) {}
     }
-    fetchWeatherNow();
-    setInterval(fetchWeatherNow, 900000);
+    function cycleTheme() { applyTheme(themeIdx + 1); }
+    applyTheme(themeIdx);
 
+    /* Clock */
     function setFlipDigit(key, val) {
       if (lastDigits[key] === val) return;
       lastDigits[key] = val;
@@ -685,9 +687,7 @@
       if (!card || !el) return;
       el.innerHTML = val;
       card.className = "flip-card flipping";
-      setTimeout(function () {
-        card.className = "flip-card";
-      }, 360);
+      setTimeout(function () { card.className = "flip-card"; }, 360);
     }
 
     function updateClock() {
@@ -701,25 +701,322 @@
       setFlipDigit("m2", mm.charAt(1));
       setFlipDigit("s1", ss.charAt(0));
       setFlipDigit("s2", ss.charAt(1));
-
       var dim = (d.getSeconds() % 2) === 1;
       if (fcol1) fcol1.className = dim ? "flip-colon dim" : "flip-colon";
       if (fcol2) fcol2.className = dim ? "flip-colon dim" : "flip-colon";
-
-      clockText.innerHTML = (d.getMonth() + 1) + "月" + d.getDate() + "日 " + WEEK_NAMES[d.getDay()];
+      dateRow.innerHTML = d.getFullYear() + "年" + (d.getMonth() + 1) + "月" + d.getDate() + "日 " + WEEK_NAMES[d.getDay()];
     }
     updateClock();
     setInterval(updateClock, 500);
 
-    function escapeHtml(s) {
-      s = s ? "" + s : "";
-      return s
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;");
+    /* Weather Scene Detection & Tap-to-Preview */
+    function detectWeatherScene(desc) {
+      var s = desc || "";
+      var h = new Date().getHours();
+      var isNight = (h >= 19 || h < 6);
+      if (s.indexOf("雷") !== -1) return "storm";
+      if (s.indexOf("雪") !== -1) return "snow";
+      if (s.indexOf("雨") !== -1) return "rain";
+      if (s.indexOf("雾") !== -1 || s.indexOf("霾") !== -1) return "fog";
+      if (s.indexOf("晴") !== -1) return isNight ? "night" : "sunny";
+      if (s.indexOf("阴") !== -1 || s.indexOf("云") !== -1) return isNight ? "cloudy" : "cloudy";
+      return isNight ? "night" : "sunny";
     }
 
+    function refreshActiveScene() {
+      activeScene = DEMO_SCENES[demoSceneIdx] === "auto" ? realWeatherScene : DEMO_SCENES[demoSceneIdx];
+    }
+
+    function cycleDemoWeather() {
+      if (THEMES[themeIdx].cls !== "theme-apple") applyTheme(0);
+      demoSceneIdx = (demoSceneIdx + 1) % DEMO_SCENES.length;
+      refreshActiveScene();
+      if (DEMO_SCENES[demoSceneIdx] === "auto") {
+        fetchWeatherNow();
+      } else {
+        var names = { sunny: "晴朗(预览)", cloudy: "阴天(预览)", rain: "中雨(预览)", storm: "雷雨(预览)", snow: "小雪(预览)", fog: "雾霾(预览)", night: "晴夜(预览)" };
+        wCityDesc.innerHTML = "Weather · " + (names[activeScene] || activeScene);
+      }
+    }
+
+    /* Apple Weather Live Canvas Engine (~20fps lightweight for Old Phone) */
+    (function initWeatherCanvas() {
+      var canvas = document.getElementById("weatherCanvas");
+      var ctx = canvas.getContext("2d");
+      var cw = window.innerWidth || 320;
+      var ch = window.innerHeight || 568;
+      var clouds = [];
+      var drops = [];
+      var splashes = [];
+      var flakes = [];
+      var stars = [];
+      var meteors = [];
+      var tickCount = 0;
+      var lightningAlpha = 0;
+      var i;
+
+      function resize() {
+        cw = window.innerWidth || 320;
+        ch = window.innerHeight || 568;
+        canvas.width = cw;
+        canvas.height = ch;
+      }
+      resize();
+      window.onresize = resize;
+
+      for (i = 0; i < 6; i++) {
+        clouds.push({
+          x: Math.random() * cw,
+          y: 25 + Math.random() * (ch * 0.65),
+          r: 55 + Math.random() * 65,
+          vx: 0.14 + Math.random() * 0.22,
+          a: 0.14 + Math.random() * 0.16
+        });
+      }
+      for (i = 0; i < 52; i++) {
+        drops.push({
+          x: Math.random() * cw,
+          y: Math.random() * ch,
+          len: 14 + Math.random() * 16,
+          vy: 9 + Math.random() * 6,
+          vx: -1.4 - Math.random() * 0.8,
+          a: 0.22 + Math.random() * 0.3
+        });
+      }
+      for (i = 0; i < 40; i++) {
+        flakes.push({
+          x: Math.random() * cw,
+          y: Math.random() * ch,
+          r: 1.5 + Math.random() * 2.8,
+          vy: 0.9 + Math.random() * 1.4,
+          phase: Math.random() * 6.28
+        });
+      }
+      for (i = 0; i < 48; i++) {
+        stars.push({
+          x: Math.random() * cw,
+          y: Math.random() * ch * 0.8,
+          r: 0.7 + Math.random() * 1.4,
+          a: 0.2 + Math.random() * 0.65,
+          da: (Math.random() > 0.5 ? 1 : -1) * (0.012 + Math.random() * 0.02)
+        });
+      }
+
+      function spawnSplash(x, y) {
+        if (splashes.length > 26) return;
+        splashes.push({
+          x: x,
+          y: y,
+          vx: (Math.random() - 0.5) * 2.2,
+          vy: -1.4 - Math.random() * 1.6,
+          life: 1.0
+        });
+      }
+
+      function drawSkyGradient(topCol, midCol, botCol) {
+        var g = ctx.createLinearGradient(0, 0, 0, ch);
+        g.addColorStop(0, topCol);
+        g.addColorStop(0.55, midCol);
+        g.addColorStop(1, botCol);
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, cw, ch);
+      }
+
+      function drawSoftClouds(rgbStr, alphaScale) {
+        var ci, c, rg;
+        for (ci = 0; ci < clouds.length; ci++) {
+          c = clouds[ci];
+          c.x += c.vx;
+          if (c.x - c.r * 1.6 > cw) c.x = -c.r * 1.6;
+          rg = ctx.createRadialGradient(c.x, c.y, c.r * 0.1, c.x, c.y, c.r);
+          rg.addColorStop(0, "rgba(" + rgbStr + "," + (c.a * alphaScale).toFixed(3) + ")");
+          rg.addColorStop(1, "rgba(" + rgbStr + ",0)");
+          ctx.fillStyle = rg;
+          ctx.beginPath();
+          ctx.arc(c.x, c.y, c.r, 0, Math.PI * 2, false);
+          ctx.fill();
+        }
+      }
+
+      function renderFrame() {
+        tickCount += 1;
+        if (THEMES[themeIdx].cls !== "theme-apple") {
+          ctx.clearRect(0, 0, cw, ch);
+          setTimeout(renderFrame, 260);
+          return;
+        }
+
+        var sc = activeScene;
+        if (sc === "sunny") {
+          drawSkyGradient("#1864b8", "#3589dc", "#69aee8");
+          // Upper-right warm sun halo + gentle lens flare
+          var sunG = ctx.createRadialGradient(cw * 0.88, 38, 6, cw * 0.88, 38, 155);
+          sunG.addColorStop(0, "rgba(255, 250, 220, 0.85)");
+          sunG.addColorStop(0.35, "rgba(255, 232, 165, 0.35)");
+          sunG.addColorStop(1, "rgba(255, 232, 165, 0)");
+          ctx.fillStyle = sunG;
+          ctx.fillRect(0, 0, cw, 240);
+          // Diagonal lens bokeh
+          ctx.fillStyle = "rgba(255, 255, 255, 0.1)";
+          ctx.beginPath();
+          ctx.arc(cw * 0.56, 145, 16, 0, Math.PI * 2, false);
+          ctx.arc(cw * 0.42, 205, 10, 0, Math.PI * 2, false);
+          ctx.fill();
+          drawSoftClouds("255,255,255", 0.95);
+        } else if (sc === "night") {
+          drawSkyGradient("#0a1228", "#132044", "#1d2f58");
+          // Crescent moon at top-left clear area (avoids date text)
+          ctx.save();
+          ctx.fillStyle = "rgba(248, 240, 205, 0.85)";
+          ctx.beginPath();
+          ctx.arc(38, 62, 13, 0, Math.PI * 2, false);
+          ctx.fill();
+          ctx.fillStyle = "#0e1834";
+          ctx.beginPath();
+          ctx.arc(44, 59, 12, 0, Math.PI * 2, false);
+          ctx.fill();
+          ctx.restore();
+          // Twinkling stars
+          ctx.fillStyle = "#ffffff";
+          for (var si = 0; si < stars.length; si++) {
+            var st = stars[si];
+            st.a += st.da;
+            if (st.a > 0.9 || st.a < 0.15) st.da = -st.da;
+            ctx.globalAlpha = st.a;
+            ctx.beginPath();
+            ctx.arc(st.x, st.y, st.r, 0, Math.PI * 2, false);
+            ctx.fill();
+          }
+          ctx.globalAlpha = 1;
+          // Occasional shooting star
+          if (meteors.length < 1 && Math.random() < 0.015) {
+            meteors.push({ x: cw * (0.5 + Math.random() * 0.5), y: 40 + Math.random() * 100, vx: -7.5, vy: 4.2, life: 1.0 });
+          }
+          for (var mi = meteors.length - 1; mi >= 0; mi--) {
+            var mt = meteors[mi];
+            mt.x += mt.vx; mt.y += mt.vy; mt.life -= 0.05;
+            if (mt.life <= 0) { meteors.splice(mi, 1); continue; }
+            ctx.strokeStyle = "rgba(255,255,255," + mt.life.toFixed(2) + ")";
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.moveTo(mt.x, mt.y);
+            ctx.lineTo(mt.x - mt.vx * 6, mt.y - mt.vy * 6);
+            ctx.stroke();
+          }
+        } else if (sc === "rain" || sc === "storm") {
+          drawSkyGradient(sc === "storm" ? "#1b2434" : "#2c3d52", "#3a4d63", "#263547");
+          drawSoftClouds("180,198,215", 0.7);
+          // Card top edges for splash effect
+          var cardTopY = weatherCard ? weatherCard.getBoundingClientRect().top : 185;
+          var heroTopY = heroCard ? heroCard.getBoundingClientRect().top : 340;
+          ctx.lineWidth = 1.1;
+          for (var ri = 0; ri < drops.length; ri++) {
+            var dr = drops[ri];
+            var prevY = dr.y;
+            dr.x += dr.vx;
+            dr.y += dr.vy;
+            if (prevY < cardTopY && dr.y >= cardTopY && dr.x > 16 && dr.x < cw - 16 && Math.random() < 0.38) {
+              spawnSplash(dr.x, cardTopY);
+            }
+            if (prevY < heroTopY && dr.y >= heroTopY && dr.x > 16 && dr.x < cw - 16 && Math.random() < 0.3) {
+              spawnSplash(dr.x, heroTopY);
+            }
+            if (dr.y > ch + 20 || dr.x < -20) {
+              dr.y = -20;
+              dr.x = Math.random() * (cw + 40);
+            }
+            ctx.strokeStyle = "rgba(215, 232, 248, " + dr.a.toFixed(2) + ")";
+            ctx.beginPath();
+            ctx.moveTo(dr.x, dr.y);
+            ctx.lineTo(dr.x + dr.vx * 1.4, dr.y + dr.len);
+            ctx.stroke();
+          }
+          // Render water splashes on card edges
+          for (var pi = splashes.length - 1; pi >= 0; pi--) {
+            var sp = splashes[pi];
+            sp.x += sp.vx;
+            sp.y += sp.vy;
+            sp.vy += 0.25;
+            sp.life -= 0.1;
+            if (sp.life <= 0) { splashes.splice(pi, 1); continue; }
+            ctx.fillStyle = "rgba(225, 240, 255, " + (sp.life * 0.75).toFixed(2) + ")";
+            ctx.beginPath();
+            ctx.arc(sp.x, sp.y, 1.5, 0, Math.PI * 2, false);
+            ctx.fill();
+          }
+          if (sc === "storm") {
+            if (Math.random() < 0.008) lightningAlpha = 0.35;
+            if (lightningAlpha > 0.01) {
+              ctx.fillStyle = "rgba(230, 242, 255, " + lightningAlpha.toFixed(2) + ")";
+              ctx.fillRect(0, 0, cw, ch);
+              lightningAlpha *= 0.72;
+            }
+          }
+        } else if (sc === "snow") {
+          drawSkyGradient("#3d5169", "#556c85", "#3c4f66");
+          drawSoftClouds("235,245,255", 0.55);
+          ctx.fillStyle = "rgba(255, 255, 255, 0.8)";
+          for (var fi = 0; fi < flakes.length; fi++) {
+            var fl = flakes[fi];
+            fl.y += fl.vy;
+            fl.x += Math.sin(tickCount * 0.04 + fl.phase) * 0.6;
+            if (fl.y > ch + 8) { fl.y = -6; fl.x = Math.random() * cw; }
+            ctx.beginPath();
+            ctx.arc(fl.x, fl.y, fl.r, 0, Math.PI * 2, false);
+            ctx.fill();
+          }
+        } else if (sc === "fog") {
+          drawSkyGradient("#4f565e", "#696f75", "#4c5258");
+          drawSoftClouds("225,222,215", 1.15);
+        } else {
+          // Cloudy / Overcast (Apple Silver-Blue Cloud Sky)
+          drawSkyGradient("#3b506b", "#586f8c", "#425873");
+          drawSoftClouds("228,238,248", 0.95);
+        }
+
+        setTimeout(renderFrame, 50); // ~20fps smooth & cool on Old Phone
+      }
+      renderFrame();
+    })();
+
+    /* XHR & Weather Fetch */
+    function xhrJson(method, url, bodyObj, cb) {
+      var xhr = new XMLHttpRequest();
+      xhr.open(method, url, true);
+      xhr.timeout = 4000;
+      if (method === "POST") xhr.setRequestHeader("Content-Type", "application/json");
+      xhr.onreadystatechange = function () {
+        if (xhr.readyState === 4) {
+          if (xhr.status >= 200 && xhr.status < 300) {
+            try { if (cb) cb(null, JSON.parse(xhr.responseText)); }
+            catch (e) { if (cb) cb("parse_error", null); }
+          } else {
+            if (cb) cb("http_" + xhr.status, null);
+          }
+        }
+      };
+      xhr.ontimeout = function () { if (cb) cb("timeout", null); };
+      xhr.send(method === "POST" ? JSON.stringify(bodyObj || {}) : null);
+    }
+
+    function fetchWeatherNow() {
+      xhrJson("GET", "/api/weather?t=" + new Date().getTime(), null, function (err, w) {
+        if (err || !w || !w.ok) {
+          wCityDesc.innerHTML = "Weather · 暂无数据";
+          return;
+        }
+        wIcon.innerHTML = escapeHtml(w.icon || "☁");
+        wTemp.innerHTML = w.temp + "°";
+        wCityDesc.innerHTML = escapeHtml((w.city || "Weather") + " · " + (w.desc || ""));
+        wRange.innerHTML = "低温 " + w.tmin + "° · 高温 " + w.tmax + "°";
+        realWeatherScene = detectWeatherScene(w.desc || "");
+        refreshActiveScene();
+      });
+    }
+    fetchWeatherNow();
+    setInterval(fetchWeatherNow, 900000);
+
+    /* AI Announcer Core (v2.3 HTTP 206 + playToken Atomic Queue + ready_seq) */
     function badgeClassFor(seatKey, source) {
       if (seatKey === "muse") return "badge badge-muse";
       if (seatKey === "agent") return "badge badge-agent";
@@ -729,14 +1026,12 @@
       if (s.indexOf("告警") !== -1 || s.indexOf("紧急") !== -1) return "badge badge-alert";
       return "badge";
     }
-
     function eventMeta(ev) {
       if (ev === "start") return { text: "开始", cls: "ev-tag ev-start" };
       if (ev === "decision") return { text: "待拍板", cls: "ev-tag ev-decision" };
       if (ev === "alert") return { text: "紧急", cls: "ev-tag ev-alert" };
       return { text: "完成", cls: "ev-tag ev-done" };
     }
-
     function renderSeatBar() {
       var i, m, el, isM;
       for (i = 0; i < SEAT_META.length; i++) {
@@ -748,34 +1043,6 @@
         el.innerHTML = m.name + (isM ? " 静" : " 声");
       }
     }
-
-    function xhrJson(method, url, bodyObj, cb) {
-      var xhr = new XMLHttpRequest();
-      xhr.open(method, url, true);
-      xhr.timeout = 4000;
-      if (method === "POST") {
-        xhr.setRequestHeader("Content-Type", "application/json");
-      }
-      xhr.onreadystatechange = function () {
-        if (xhr.readyState === 4) {
-          if (xhr.status >= 200 && xhr.status < 300) {
-            try {
-              var parsed = JSON.parse(xhr.responseText);
-              if (cb) cb(null, parsed);
-            } catch (e) {
-              if (cb) cb("parse_error", null);
-            }
-          } else {
-            if (cb) cb("http_" + xhr.status, null);
-          }
-        }
-      };
-      xhr.ontimeout = function () {
-        if (cb) cb("timeout", null);
-      };
-      xhr.send(method === "POST" ? JSON.stringify(bodyObj || {}) : null);
-    }
-
     function unlockAudio() {
       if (unlocked) return;
       unlocked = true;
@@ -783,13 +1050,10 @@
       try {
         player.src = "/audio/silence.wav";
         var p = player.play();
-        if (p && p.catch) {
-          p.catch(function () {});
-        }
+        if (p && p.catch) p.catch(function () {});
       } catch (e) {}
       pollNow();
     }
-
     function renderHero(msg, speaking) {
       if (!msg) return;
       currentMsg = msg;
@@ -808,53 +1072,23 @@
         heroCard.className = "hero-card";
       }
     }
-
-    function renderHistory(list) {
-      recentCache = list || [];
-      var html = "";
-      var i, m, em;
-      for (i = 0; i < recentCache.length; i++) {
-        m = recentCache[i];
-        em = eventMeta(m.event);
-        html +=
-          '<div class="hist-item" onclick="playHistoryByIndex(' + i + ')">' +
-          '<div class="hist-head">' +
-          '<span class="hist-src">' + escapeHtml(m.source) + ' [' + em.text + ']' + (m.title ? " · " + escapeHtml(m.title) : "") + '</span>' +
-          '<span class="hist-time">' + escapeHtml(m.time) + '</span>' +
-          '</div>' +
-          '<div class="hist-body">' + escapeHtml(m.text) + '</div>' +
-          '</div>';
-      }
-      if (!html) {
-        html = '<div style="color:#475569;font-size:13px;padding:12px 4px;">暂无历史播报，点下方「测试急促音」试试看。</div>';
-      }
-      histList.innerHTML = html;
-    }
-
     function updateQueueStatus() {
       if (isPlaying) {
         connDot.className = "dot speaking";
         topStatus.innerHTML = playStage === "chime" ? "提示音..." : "正在播报...";
-        queueInfo.innerHTML = playQueue.length > 0 ? ("播报中 · 队列还有 " + playQueue.length + " 条") : "正在播报";
+        queueInfo.innerHTML = playQueue.length > 0 ? ("播报中 · 队列 " + playQueue.length + " 条") : "正在播报";
       } else {
         connDot.className = "dot";
-        if (serverMuted) {
-          topStatus.innerHTML = "已全局静音";
-        } else if (serverQuietNow) {
-          topStatus.innerHTML = "凌晨安静时段 02-06 (仅紧急发声)";
-        } else {
-          topStatus.innerHTML = "在线待命";
-        }
-        queueInfo.innerHTML = playQueue.length > 0 ? ("等待播报: " + playQueue.length + " 条") : "队列空闲";
+        if (serverMuted) topStatus.innerHTML = "已全局静音";
+        else if (serverQuietNow) topStatus.innerHTML = "凌晨安静 02-06";
+        else topStatus.innerHTML = "在线待命";
+        queueInfo.innerHTML = playQueue.length > 0 ? ("待播: " + playQueue.length + " 条") : "队列空闲";
       }
     }
 
     function finishCurrentPlayback(token) {
       if (typeof token === "number" && token !== playToken) return;
-      if (playWatchdog) {
-        clearTimeout(playWatchdog);
-        playWatchdog = null;
-      }
+      if (playWatchdog) { clearTimeout(playWatchdog); playWatchdog = null; }
       isPlaying = false;
       playStage = "idle";
       heroCard.className = "hero-card";
@@ -864,12 +1098,9 @@
 
     function playMediaSrc(srcUrl, token, onReadyFallback) {
       player.oncanplay = null;
-      try {
-        player.pause();
-      } catch (e) {}
+      try { player.pause(); } catch (e) {}
       player.src = srcUrl;
       player.load();
-
       var started = false;
       function tryStart() {
         if (started || token !== playToken) return;
@@ -878,8 +1109,6 @@
           var p = player.play();
           if (p && p.catch) {
             p.catch(function () {
-              // Do NOT prematurely skip to next message on transient load abort;
-              // wait briefly or let watchdog handle true playback failure.
               if (token === playToken && onReadyFallback) {
                 setTimeout(function () {
                   if (token === playToken && player.paused && player.readyState >= 2) {
@@ -891,29 +1120,18 @@
           }
         } catch (e) {}
       }
-
-      player.oncanplay = function () {
-        player.oncanplay = null;
-        tryStart();
-      };
+      player.oncanplay = function () { player.oncanplay = null; tryStart(); };
       tryStart();
     }
 
     function startSpeechTrack(msg, token) {
       if (token !== playToken) return;
-      if (!msg || !msg.audio_url) {
-        finishCurrentPlayback(token);
-        return;
-      }
+      if (!msg || !msg.audio_url) { finishCurrentPlayback(token); return; }
       playStage = "speech";
       updateQueueStatus();
       if (playWatchdog) clearTimeout(playWatchdog);
-      // Generous watchdog so long speeches are never cut short
       var estMs = Math.max(12000, ((msg.text || "").length * 360) + 8000);
-      playWatchdog = setTimeout(function () {
-        finishCurrentPlayback(token);
-      }, estMs);
-
+      playWatchdog = setTimeout(function () { finishCurrentPlayback(token); }, estMs);
       playMediaSrc(msg.audio_url + "?t=" + new Date().getTime(), token, true);
     }
 
@@ -921,77 +1139,48 @@
       renderHero(msg, false);
       var seatMuted = !!(msg.seat_key && mutedSeats[msg.seat_key]);
       var quietBlocked = serverQuietNow && msg.priority !== "urgent";
-      var shouldSilence = !forceSpeak && (serverMuted || seatMuted || quietBlocked);
-
-      if (shouldSilence || !msg.audio_url) {
-        if (seatMuted && !forceSpeak) {
-          queueInfo.innerHTML = msg.source + " 已单独静音（仅显字幕）";
-        }
+      if ((!forceSpeak && (serverMuted || seatMuted || quietBlocked)) || !msg.audio_url) {
         updateQueueStatus();
         setTimeout(drainQueue, 280);
         return;
       }
-
       playToken += 1;
       var myToken = playToken;
       isPlaying = true;
       renderHero(msg, true);
-
-      // Atomic playback unit: chime + speech under the same playToken lock
       var chimeUrl = msg.chime_url || "/audio/chime_normal.wav";
       playStage = "chime";
       updateQueueStatus();
-
       if (playWatchdog) clearTimeout(playWatchdog);
       playWatchdog = setTimeout(function () {
-        if (myToken === playToken && playStage === "chime") {
-          startSpeechTrack(msg, myToken);
-        }
+        if (myToken === playToken && playStage === "chime") startSpeechTrack(msg, myToken);
       }, 2200);
-
       playMediaSrc(chimeUrl, myToken, false);
     }
 
     function drainQueue() {
-      if (!unlocked || isPlaying || playQueue.length === 0) {
-        updateQueueStatus();
-        return;
-      }
-      var nextMsg = playQueue.shift();
-      playSingleMessage(nextMsg, false);
+      if (!unlocked || isPlaying || playQueue.length === 0) { updateQueueStatus(); return; }
+      playSingleMessage(playQueue.shift(), false);
     }
 
     player.onended = function () {
       var tok = playToken;
-      if (playStage === "chime") {
-        setTimeout(function () {
-          startSpeechTrack(currentMsg, tok);
-        }, 120);
-      } else if (playStage === "speech") {
-        finishCurrentPlayback(tok);
-      }
+      if (playStage === "chime") setTimeout(function () { startSpeechTrack(currentMsg, tok); }, 120);
+      else if (playStage === "speech") finishCurrentPlayback(tok);
     };
     player.onerror = function () {
       var tok = playToken;
-      // Ignore spurious error events fired during src swap if player has already started loading new src
       if (player.networkState === 2) return;
-      if (playStage === "chime") {
-        startSpeechTrack(currentMsg, tok);
-      } else if (playStage === "speech") {
-        finishCurrentPlayback(tok);
-      }
+      if (playStage === "chime") startSpeechTrack(currentMsg, tok);
+      else if (playStage === "speech") finishCurrentPlayback(tok);
     };
 
     function skipCurrent() {
       playToken += 1;
       playStage = "idle";
-      try {
-        player.pause();
-        player.currentTime = 0;
-      } catch (e) {}
+      try { player.pause(); player.currentTime = 0; } catch (e) {}
       finishCurrentPlayback(playToken);
     }
-
     function replayCurrent() {
       if (!currentMsg) return;
       if (!unlocked) unlockAudio();
@@ -1001,48 +1190,18 @@
       isPlaying = false;
       playSingleMessage(currentMsg, true);
     }
-
-    function playHistoryByIndex(idx) {
-      if (idx < 0 || idx >= recentCache.length) return;
-      if (!unlocked) unlockAudio();
-      playToken += 1;
-      playStage = "idle";
-      try { player.pause(); } catch (e) {}
-      isPlaying = false;
-      playSingleMessage(recentCache[idx], true);
-    }
-
     function sendTest() {
       if (!unlocked) unlockAudio();
-      xhrJson("POST", "/api/test", { event: "decision" }, function () {
-        setTimeout(pollNow, 500);
-      });
+      xhrJson("POST", "/api/test", { event: "decision" }, function () { setTimeout(pollNow, 500); });
     }
-
-    function toggleMute() {
-      xhrJson("POST", "/api/toggle_mute", {}, function () {
-        pollNow();
-      });
-    }
-
-    function toggleQuiet() {
-      xhrJson("POST", "/api/toggle_quiet", {}, function () {
-        pollNow();
-      });
-    }
-
+    function toggleMute() { xhrJson("POST", "/api/toggle_mute", {}, function () { pollNow(); }); }
+    function toggleQuiet() { xhrJson("POST", "/api/toggle_quiet", {}, function () { pollNow(); }); }
     function toggleSeatMute(seatKey) {
       xhrJson("POST", "/api/toggle_seat_mute", { seat: seatKey }, function (err, data) {
-        if (!err && data && data.muted_seats) {
-          mutedSeats = data.muted_seats;
-          renderSeatBar();
-        }
+        if (!err && data && data.muted_seats) { mutedSeats = data.muted_seats; renderSeatBar(); }
         pollNow();
       });
     }
-
-    var pollTimer = null;
-    var pollInFlight = false;
 
     function scheduleNextPoll(delayMs) {
       if (pollTimer) clearTimeout(pollTimer);
@@ -1053,22 +1212,18 @@
       if (pollInFlight) return;
       pollInFlight = true;
       var sinceParam = lastSeenId < 0 ? 0 : lastSeenId;
-      var url = "/api/poll?since=" + sinceParam + "&unlocked=" + (unlocked ? "1" : "0") + "&ui=v2.3&t=" + new Date().getTime();
+      var url = "/api/poll?since=" + sinceParam + "&unlocked=" + (unlocked ? "1" : "0") + "&ui=apple-v2.5&t=" + new Date().getTime();
       xhrJson("GET", url, null, function (err, data) {
         pollInFlight = false;
         if (err || !data) {
           connDot.className = "dot offline";
-          topStatus.innerHTML = "连接断开，重连中...";
+          topStatus.innerHTML = "重连中...";
           scheduleNextPoll(1500);
           return;
         }
-
         serverMuted = !!data.muted;
         serverQuietNow = !!data.quiet_now;
-        if (data.muted_seats) {
-          mutedSeats = data.muted_seats;
-          renderSeatBar();
-        }
+        if (data.muted_seats) { mutedSeats = data.muted_seats; renderSeatBar(); }
         btnMute.innerHTML = serverMuted ? "总静音: 开" : "总静音: 关";
         btnMute.className = serverMuted ? "ctrl-btn warn" : "ctrl-btn";
         btnQuiet.innerHTML = data.quiet_mode_enabled ? "夜间静音: 开" : "夜间静音: 关";
@@ -1077,21 +1232,16 @@
         var serverSeq = typeof data.latest_ready_seq === "number" ? data.latest_ready_seq : (data.latest_ready_id || 0);
         if (lastSeenId < 0) {
           lastSeenId = serverSeq;
-          renderHistory(data.recent || []);
-          if (data.recent && data.recent.length > 0) {
-            renderHero(data.recent[0], false);
-          }
+          if (data.recent && data.recent.length > 0) renderHero(data.recent[0], false);
           updateQueueStatus();
           scheduleNextPoll(1200);
           return;
         }
-
         if (serverSeq < lastSeenId) {
           lastSeenId = 0;
           scheduleNextPoll(400);
           return;
         }
-
         var newMsgs = data.new_messages || [];
         if (newMsgs.length > 0) {
           var i, seqVal;
@@ -1102,7 +1252,6 @@
               playQueue.push(newMsgs[i]);
             }
           }
-          renderHistory(data.recent || []);
           drainQueue();
         } else {
           updateQueueStatus();
