@@ -22,6 +22,7 @@ import datetime
 import email.parser
 import email.policy
 import io
+import ipaddress
 import json
 import math
 import os
@@ -29,6 +30,7 @@ import queue
 import re
 import secrets
 import shutil
+import socket
 import struct
 import subprocess
 import sys
@@ -54,6 +56,44 @@ os.makedirs(AUDIO_DIR, exist_ok=True)
 QUIET_START_HOUR = int(os.environ.get("QUIET_START_HOUR", "2"))
 QUIET_END_HOUR = int(os.environ.get("QUIET_END_HOUR", "6"))
 MAX_UPLOAD_BYTES = 15 * 1024 * 1024  # 15 MB
+MAX_JSON_BYTES = 20 * 1024 * 1024    # 20 MB
+MAX_CONTROL_JSON_BYTES = 512 * 1024  # 512 KB
+MAX_CHUNK_UPLOADS = 20
+MAX_CHUNKS_PER_UPLOAD = 256
+
+
+def validate_safe_http_url(url):
+    """Block file://, non-HTTP(S), and private/loopback/link-local SSRF targets."""
+    parsed = urllib.parse.urlparse(str(url or "").strip())
+    if parsed.scheme.lower() not in ("http", "https"):
+        raise ValueError(f"Blocked URL scheme: {parsed.scheme}")
+    host = parsed.hostname
+    if not host:
+        raise ValueError("Missing hostname")
+    if host.lower() in ("localhost", "localhost.localdomain"):
+        raise ValueError("Blocked loopback hostname")
+    infos = socket.getaddrinfo(host, parsed.port or (443 if parsed.scheme == "https" else 80), type=socket.SOCK_STREAM)
+    if not infos:
+        raise ValueError("Unable to resolve host")
+    for info in infos:
+        ip_obj = ipaddress.ip_address(info[4][0])
+        if (
+            ip_obj.is_private
+            or ip_obj.is_loopback
+            or ip_obj.is_link_local
+            or ip_obj.is_multicast
+            or ip_obj.is_reserved
+            or ip_obj.is_unspecified
+        ):
+            raise ValueError(f"Blocked non-public IP: {ip_obj}")
+    return parsed.geturl()
+
+
+class SafeRedirectHandler(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        abs_url = urllib.parse.urljoin(req.full_url, newurl)
+        validate_safe_http_url(abs_url)
+        return super().redirect_request(req, fp, code, msg, headers, abs_url)
 
 # Customizable AI seats: distinct voices + fixed intros per event
 SEATS = {
@@ -265,6 +305,8 @@ def parse_multipart_form(content_type, raw_body):
 
 
 def is_quiet_hour():
+    if QUIET_START_HOUR == QUIET_END_HOUR:
+        return False
     hour = datetime.datetime.now().hour
     if QUIET_START_HOUR < QUIET_END_HOUR:
         return QUIET_START_HOUR <= hour < QUIET_END_HOUR
@@ -277,6 +319,7 @@ class AnnouncerHub:
         self.boot_id = secrets.token_hex(6)
         self.lock = threading.Lock()
         self.next_id = 0
+        self.next_ready_seq = 0
         self.messages = collections.deque(maxlen=50)
         self.job_queue = queue.Queue()
         self.quiet_mode_enabled = True
@@ -298,6 +341,7 @@ class AnnouncerHub:
         except Exception:
             pass
         self.next_id = max_id
+        self.next_ready_seq = max(self.next_ready_seq, max_id)
 
     def _load_settings(self):
         if not os.path.exists(SETTINGS_FILE):
@@ -306,6 +350,7 @@ class AnnouncerHub:
             with open(SETTINGS_FILE, "r", encoding="utf-8") as f:
                 data = json.load(f)
             self.next_id = max(self.next_id, int(data.get("next_id", 0) or 0))
+            self.next_ready_seq = max(self.next_ready_seq, int(data.get("next_ready_seq", 0) or 0))
             self.muted = bool(data.get("muted", False))
             self.quiet_mode_enabled = bool(data.get("quiet_mode_enabled", True))
             ms = data.get("muted_seats") or {}
@@ -316,17 +361,26 @@ class AnnouncerHub:
             pass
 
     def _save_settings(self):
+        tmp_path = SETTINGS_FILE + ".tmp"
         try:
             data = {
                 "next_id": self.next_id,
+                "next_ready_seq": self.next_ready_seq,
                 "muted": self.muted,
                 "quiet_mode_enabled": self.quiet_mode_enabled,
                 "muted_seats": self.muted_seats,
             }
-            with open(SETTINGS_FILE, "w", encoding="utf-8") as f:
+            with open(tmp_path, "w", encoding="utf-8") as f:
                 json.dump(data, f, ensure_ascii=False, indent=2)
+                f.flush()
+                os.fsync(f.fileno())
+            os.replace(tmp_path, SETTINGS_FILE)
         except Exception:
-            pass
+            try:
+                if os.path.exists(tmp_path):
+                    os.remove(tmp_path)
+            except Exception:
+                pass
 
     def record_client_poll(self, ip, since_id, unlocked, ui_ver, ua):
         now = time.time()
@@ -360,15 +414,24 @@ class AnnouncerHub:
 
     def add_audio_chunk(self, upload_id, seq, data_b64):
         uid = re.sub(r"[^a-zA-Z0-9_-]", "", str(upload_id or ""))[:48]
-        if not uid or not data_b64:
+        chunk_str = str(data_b64 or "").strip()
+        if not uid or not chunk_str or len(chunk_str) > 262144:
+            return None
+        try:
+            seq_num = int(seq)
+        except (TypeError, ValueError):
             return None
         now = time.time()
         with self.lock:
             stale = [k for k, v in self.chunk_uploads.items() if now - v["ts"] > 600]
             for k in stale:
                 del self.chunk_uploads[k]
+            if uid not in self.chunk_uploads and len(self.chunk_uploads) >= MAX_CHUNK_UPLOADS:
+                return None
             slot = self.chunk_uploads.setdefault(uid, {"chunks": {}, "ts": now})
-            slot["chunks"][int(seq)] = str(data_b64).strip()
+            if len(slot["chunks"]) >= MAX_CHUNKS_PER_UPLOAD and seq_num not in slot["chunks"]:
+                return None
+            slot["chunks"][seq_num] = chunk_str
             slot["ts"] = now
             return {"upload_id": uid, "received_chunks": len(slot["chunks"])}
 
@@ -380,8 +443,16 @@ class AnnouncerHub:
             slot = self.chunk_uploads.pop(uid, None)
         if not slot or not slot["chunks"]:
             return None
-        joined = "".join(slot["chunks"][k] for k in sorted(slot["chunks"].keys()))
-        return decode_audio_base64(joined)
+        ordered = [slot["chunks"][k] for k in sorted(slot["chunks"].keys())]
+        assembled = decode_audio_base64("".join(ordered))
+        if assembled:
+            return assembled
+        try:
+            parts = [base64.b64decode(c) for c in ordered]
+            raw = b"".join(parts)
+            return raw if len(raw) > 200 else None
+        except Exception:
+            return None
 
     def toggle_seat_mute(self, seat_key):
         with self.lock:
@@ -465,34 +536,39 @@ class AnnouncerHub:
             mp3_path = os.path.join(AUDIO_DIR, mp3_name)
             with open(mp3_path, "wb") as f:
                 f.write(audio_bytes)
-            item = {
-                "id": msg_id,
-                "seat_key": seat_key,
-                "source": source_display,
-                "event": event_norm,
-                "title": title,
-                "text": raw_text[:600],
-                "speech_text": speech_text,
-                "priority": prio,
-                "voice": "自带原声",
-                "rate": "1.0",
-                "audio_mode": "uploaded",
-                "remote_audio_url": "",
-                "chime_url": chime_url,
-                "time": now_str,
-                "ts": time.time(),
-                "status": "ready",
-                "audio_url": f"/audio/{mp3_name}",
-            }
             with self.lock:
+                self.next_ready_seq += 1
+                ready_seq = self.next_ready_seq
+                self._save_settings()
+                item = {
+                    "id": msg_id,
+                    "ready_seq": ready_seq,
+                    "seat_key": seat_key,
+                    "source": source_display,
+                    "event": event_norm,
+                    "title": title,
+                    "text": raw_text[:600],
+                    "speech_text": speech_text,
+                    "priority": prio,
+                    "voice": "自带原声",
+                    "rate": "1.0",
+                    "audio_mode": "uploaded",
+                    "remote_audio_url": "",
+                    "chime_url": chime_url,
+                    "time": now_str,
+                    "ts": time.time(),
+                    "status": "ready",
+                    "audio_url": f"/audio/{mp3_name}",
+                }
                 self.messages.append(item)
             self._cleanup_audio(msg_id)
-            print(f"[Audio] #{msg_id} ({source_display}/{event_norm}) direct MP3 ({len(audio_bytes)}B)", flush=True)
+            print(f"[Audio] #{msg_id} (seq={ready_seq}, {source_display}/{event_norm}) direct MP3 ({len(audio_bytes)}B)", flush=True)
             return item
 
         audio_mode = "downloaded" if remote_audio_url else "tts"
         item = {
             "id": msg_id,
+            "ready_seq": 0,
             "seat_key": seat_key,
             "source": source_display,
             "event": event_norm,
@@ -524,8 +600,10 @@ class AnnouncerHub:
 
     def _download_audio_url(self, url, mp3_path):
         try:
-            req = urllib.request.Request(url, headers={"User-Agent": "AI-Announcer/2.1"})
-            with urllib.request.urlopen(req, timeout=20) as resp:
+            safe_url = validate_safe_http_url(url)
+            opener = urllib.request.build_opener(SafeRedirectHandler())
+            req = urllib.request.Request(safe_url, headers={"User-Agent": "AI-Announcer/2.2"})
+            with opener.open(req, timeout=20) as resp:
                 data = resp.read(MAX_UPLOAD_BYTES + 1)
                 if len(data) > MAX_UPLOAD_BYTES or len(data) <= 200:
                     return False
@@ -533,7 +611,7 @@ class AnnouncerHub:
                     f.write(data)
                 return True
         except Exception as e:
-            print(f"[Audio-URL] Download failed: {e}", flush=True)
+            print(f"[Audio-URL] Blocked or download failed: {e}", flush=True)
             return False
 
     def _tts_worker(self):
@@ -573,12 +651,15 @@ class AnnouncerHub:
                 with self.lock:
                     msg = self._find_msg(msg_id)
                     if msg:
+                        self.next_ready_seq += 1
+                        msg["ready_seq"] = self.next_ready_seq
                         msg["audio_mode"] = final_mode
                         if ok:
                             msg["status"] = "ready"
                             msg["audio_url"] = f"/audio/{mp3_name}"
                         else:
                             msg["status"] = "failed"
+                        self._save_settings()
                 self._cleanup_audio(msg_id)
             except Exception as e:
                 print(f"[TTS-Worker] Error on #{msg_id}: {e}", flush=True)
@@ -602,8 +683,8 @@ class AnnouncerHub:
         say_bin = shutil.which("say")
         ffmpeg_bin = shutil.which("ffmpeg")
         if say_bin and ffmpeg_bin:
+            aiff_path = mp3_path + ".aiff"
             try:
-                aiff_path = mp3_path + ".aiff"
                 subprocess.run([say_bin, "-v", "Ting-Ting", "-o", aiff_path, text], check=True, timeout=20)
                 subprocess.run(
                     [ffmpeg_bin, "-y", "-i", aiff_path, "-b:a", "96k", mp3_path],
@@ -612,11 +693,15 @@ class AnnouncerHub:
                     check=True,
                     timeout=20,
                 )
-                if os.path.exists(aiff_path):
-                    os.remove(aiff_path)
                 return os.path.exists(mp3_path) and os.path.getsize(mp3_path) > 200
             except Exception as e:
                 print(f"[TTS] Fallback say failed: {e}", flush=True)
+            finally:
+                try:
+                    if os.path.exists(aiff_path):
+                        os.remove(aiff_path)
+                except Exception:
+                    pass
         return False
 
     def _cleanup_audio(self, current_id):
@@ -628,21 +713,20 @@ class AnnouncerHub:
         except Exception:
             pass
 
-    def get_state(self, since_id=0):
+    def get_state(self, since_seq=0):
         with self.lock:
             all_msgs = list(self.messages)
-            new_ready = [
-                m for m in all_msgs
-                if m["id"] > since_id and m["status"] in ("ready", "failed")
-            ]
+            new_ready = sorted(
+                [m for m in all_msgs if m.get("ready_seq", 0) > since_seq and m["status"] in ("ready", "failed")],
+                key=lambda x: x.get("ready_seq", 0),
+            )
             recent = list(reversed(all_msgs[-15:]))
             quiet_now = self.quiet_mode_enabled and is_quiet_hour()
-            ready_ids = [m["id"] for m in all_msgs if m["status"] in ("ready", "failed")]
-            latest_ready_id = max(ready_ids) if ready_ids else self.next_id
             return {
                 "boot_id": self.boot_id,
                 "latest_id": self.next_id,
-                "latest_ready_id": latest_ready_id,
+                "latest_ready_id": self.next_ready_seq,
+                "latest_ready_seq": self.next_ready_seq,
                 "muted": self.muted,
                 "muted_seats": dict(self.muted_seats),
                 "quiet_mode_enabled": self.quiet_mode_enabled,
@@ -667,8 +751,6 @@ class AnnouncerHandler(BaseHTTPRequestHandler):
         self.send_response(code)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Cache-Control", "no-store")
-        self.send_header("Access-Control-Allow-Origin", "*")
-        self.send_header("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Token")
         self.send_header("Content-Length", str(len(data)))
         self.end_headers()
         self.wfile.write(data)
@@ -681,22 +763,29 @@ class AnnouncerHandler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(wav_bytes)
 
-    def _read_json(self):
-        length = int(self.headers.get("Content-Length", "0") or "0")
-        if length <= 0:
+    def _read_json(self, max_bytes=MAX_CONTROL_JSON_BYTES):
+        try:
+            length = int(self.headers.get("Content-Length", "0") or "0")
+        except ValueError:
+            return {}
+        if length <= 0 or length > max_bytes:
             return {}
         raw = self.rfile.read(length)
         try:
-            return json.loads(raw.decode("utf-8"))
+            val = json.loads(raw.decode("utf-8"))
+            return val if isinstance(val, dict) else {}
         except Exception:
             return {}
 
     def _read_announce_payload(self):
-        length = int(self.headers.get("Content-Length", "0") or "0")
+        try:
+            length = int(self.headers.get("Content-Length", "0") or "0")
+        except ValueError:
+            return {}, None, "Invalid Content-Length"
         if length <= 0:
             return {}, None, None
-        if length > MAX_UPLOAD_BYTES + 262144:
-            return {}, None, "Payload too large (max 15MB)"
+        if length > MAX_JSON_BYTES:
+            return {}, None, "Payload too large (max 20MB)"
         raw = self.rfile.read(length)
         ctype = (self.headers.get("Content-Type") or "").strip()
 
@@ -706,6 +795,8 @@ class AnnouncerHandler(BaseHTTPRequestHandler):
 
         try:
             body = json.loads(raw.decode("utf-8"))
+            if not isinstance(body, dict):
+                body = {}
         except Exception:
             body = {}
         audio_bytes = decode_audio_base64(body.get("audio_base64") or body.get("audio_b64"))
@@ -722,13 +813,6 @@ class AnnouncerHandler(BaseHTTPRequestHandler):
         body_tok = str(body.get("token") or "").strip()
         provided = bearer or x_tok or body_tok
         return bool(provided) and secrets.compare_digest(provided, HUB.token)
-
-    def do_OPTIONS(self):
-        self.send_response(204)
-        self.send_header("Access-Control-Allow-Origin", "*")
-        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-        self.send_header("Access-Control-Allow-Headers", "Content-Type, Authorization, X-Token")
-        self.end_headers()
 
     def do_GET(self):
         parsed = urllib.parse.urlparse(self.path)
@@ -749,9 +833,10 @@ class AnnouncerHandler(BaseHTTPRequestHandler):
         if path == "/api/health":
             self._send_json({
                 "ok": True,
-                "version": "2.1",
+                "version": "2.2",
                 "boot_id": HUB.boot_id,
                 "latest_id": HUB.next_id,
+                "latest_ready_seq": HUB.next_ready_seq,
                 "edge_tts": edge_tts is not None,
                 "muted_seats": HUB.muted_seats,
                 "clients": HUB.get_clients_summary(),
@@ -761,19 +846,19 @@ class AnnouncerHandler(BaseHTTPRequestHandler):
         if path == "/api/poll":
             since_str = (qs.get("since") or ["0"])[0]
             try:
-                since_id = int(since_str)
+                since_seq = int(since_str)
             except ValueError:
-                since_id = 0
+                since_seq = 0
             unlocked_q = (qs.get("unlocked") or [""])[0]
             ui_q = (qs.get("ui") or [""])[0]
             HUB.record_client_poll(
                 ip=self.client_address[0],
-                since_id=since_id,
+                since_id=since_seq,
                 unlocked=(unlocked_q == "1") if unlocked_q else None,
                 ui_ver=ui_q,
                 ua=self.headers.get("User-Agent", ""),
             )
-            self._send_json(HUB.get_state(since_id=since_id))
+            self._send_json(HUB.get_state(since_seq=since_seq))
             return
 
         if path == "/audio/silence.wav":
