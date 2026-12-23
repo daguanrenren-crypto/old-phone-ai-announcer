@@ -52,6 +52,58 @@ TOKEN_FILE = os.path.join(BASE_DIR, ".token")
 SETTINGS_FILE = os.path.join(BASE_DIR, "settings.json")
 os.makedirs(AUDIO_DIR, exist_ok=True)
 
+# Weather config (Open-Meteo, free, no API key required; cached 20 min)
+WEATHER_CITY = os.environ.get("WEATHER_CITY", "Beijing").strip()
+WEATHER_LAT = os.environ.get("WEATHER_LAT", "39.9042").strip()
+WEATHER_LON = os.environ.get("WEATHER_LON", "116.4074").strip()
+_WEATHER_CACHE = {"ts": 0.0, "data": None}
+_WMO_CODES = {
+    0: ("晴", "☀"), 1: ("多云", "🌤"), 2: ("多云", "⛅"), 3: ("阴", "☁"),
+    45: ("雾", "🌫"), 48: ("雾凇", "🌫"), 51: ("小毛雨", "🌦"), 53: ("毛毛雨", "🌦"),
+    55: ("密毛雨", "🌧"), 61: ("小雨", "🌧"), 63: ("中雨", "🌧"), 65: ("大雨", "🌧"),
+    71: ("小雪", "🌨"), 73: ("中雪", "🌨"), 75: ("大雪", "❄"), 80: ("阵雨", "🌦"),
+    81: ("强阵雨", "🌧"), 95: ("雷阵雨", "⛈"),
+}
+
+
+def fetch_open_meteo_weather():
+    now = time.time()
+    if _WEATHER_CACHE["data"] and now - _WEATHER_CACHE["ts"] < 1200:
+        return _WEATHER_CACHE["data"]
+    url = (
+        f"https://api.open-meteo.com/v1/forecast"
+        f"?latitude={urllib.parse.quote(WEATHER_LAT)}&longitude={urllib.parse.quote(WEATHER_LON)}"
+        f"&current=temperature_2m,relative_humidity_2m,weather_code"
+        f"&daily=temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=1"
+    )
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": "AI-Announcer/2.3"})
+        with urllib.request.urlopen(req, timeout=8) as resp:
+            raw = json.loads(resp.read().decode("utf-8"))
+        cur = raw.get("current") or {}
+        daily = raw.get("daily") or {}
+        code = int(cur.get("weather_code", 0) or 0)
+        desc, icon = _WMO_CODES.get(code, ("多云", "⛅"))
+        tmax = (daily.get("temperature_2m_max") or [cur.get("temperature_2m", 0)])[0]
+        tmin = (daily.get("temperature_2m_min") or [cur.get("temperature_2m", 0)])[0]
+        data = {
+            "ok": True,
+            "city": WEATHER_CITY,
+            "temp": round(float(cur.get("temperature_2m", 0))),
+            "humidity": int(cur.get("relative_humidity_2m", 0) or 0),
+            "desc": desc,
+            "icon": icon,
+            "tmin": round(float(tmin)),
+            "tmax": round(float(tmax)),
+            "updated": datetime.datetime.now().strftime("%H:%M"),
+        }
+        _WEATHER_CACHE["ts"] = now
+        _WEATHER_CACHE["data"] = data
+        return data
+    except Exception:
+        return _WEATHER_CACHE["data"] or {"ok": False}
+
+
 # Quiet hours (24h format): default 02:00 - 06:00 (urgent alerts still bypass)
 QUIET_START_HOUR = int(os.environ.get("QUIET_START_HOUR", "2"))
 QUIET_END_HOUR = int(os.environ.get("QUIET_END_HOUR", "6"))
@@ -755,13 +807,39 @@ class AnnouncerHandler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
-    def _send_wav(self, wav_bytes, cache="max-age=3600"):
+    def _send_audio_bytes(self, data, content_type, cache="no-store"):
+        total = len(data)
+        range_hdr = (self.headers.get("Range") or "").strip()
+        if range_hdr.startswith("bytes="):
+            try:
+                spec = range_hdr[6:].split(",", 1)[0].strip()
+                start_s, end_s = spec.split("-", 1)
+                start = int(start_s) if start_s else 0
+                end = int(end_s) if end_s else total - 1
+                start = max(0, min(start, total - 1))
+                end = max(start, min(end, total - 1))
+                chunk = data[start : end + 1]
+                self.send_response(206)
+                self.send_header("Content-Type", content_type)
+                self.send_header("Accept-Ranges", "bytes")
+                self.send_header("Content-Range", f"bytes {start}-{end}/{total}")
+                self.send_header("Content-Length", str(len(chunk)))
+                self.send_header("Cache-Control", cache)
+                self.end_headers()
+                self.wfile.write(chunk)
+                return
+            except Exception:
+                pass
         self.send_response(200)
-        self.send_header("Content-Type", "audio/wav")
+        self.send_header("Content-Type", content_type)
+        self.send_header("Accept-Ranges", "bytes")
         self.send_header("Cache-Control", cache)
-        self.send_header("Content-Length", str(len(wav_bytes)))
+        self.send_header("Content-Length", str(total))
         self.end_headers()
-        self.wfile.write(wav_bytes)
+        self.wfile.write(data)
+
+    def _send_wav(self, wav_bytes, cache="max-age=3600"):
+        self._send_audio_bytes(wav_bytes, "audio/wav", cache=cache)
 
     def _read_json(self, max_bytes=MAX_CONTROL_JSON_BYTES):
         try:
@@ -830,10 +908,25 @@ class AnnouncerHandler(BaseHTTPRequestHandler):
             self.wfile.write(data)
             return
 
+        if path in ("/ipad", "/ipad.html"):
+            with open(os.path.join(BASE_DIR, "ipad.html"), "rb") as f:
+                data = f.read()
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+            return
+
+        if path == "/api/weather":
+            self._send_json(fetch_open_meteo_weather())
+            return
+
         if path == "/api/health":
             self._send_json({
                 "ok": True,
-                "version": "2.2",
+                "version": "2.3",
                 "boot_id": HUB.boot_id,
                 "latest_id": HUB.next_id,
                 "latest_ready_seq": HUB.next_ready_seq,
@@ -880,12 +973,7 @@ class AnnouncerHandler(BaseHTTPRequestHandler):
             if fname.endswith(".mp3") and os.path.exists(fpath):
                 with open(fpath, "rb") as f:
                     data = f.read()
-                self.send_response(200)
-                self.send_header("Content-Type", "audio/mpeg")
-                self.send_header("Cache-Control", "no-store")
-                self.send_header("Content-Length", str(len(data)))
-                self.end_headers()
-                self.wfile.write(data)
+                self._send_audio_bytes(data, "audio/mpeg", cache="no-store")
                 return
 
         self.send_error(404, "Not Found")
